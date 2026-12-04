@@ -4,7 +4,18 @@ A small macOS menu-bar app for long, technical dictation where accuracy matters 
 
 FluidVoice stays the quick, on-device option. Use Verbatim for prompts, long notes and anything full of product names.
 
-## Install
+## Quick start (download, no build)
+
+1. Download `Verbatim-0.1.4-arm64.dmg` from [Releases](https://github.com/GitAashishG/verbatim/releases/latest). It needs Apple Silicon and macOS 14 or later.
+2. Open the DMG, then paste this into Terminal. Verbatim is ad-hoc signed with no Apple Developer ID, so macOS blocks it until the download quarantine flag is cleared:
+   ```sh
+   cp -R "/Volumes/Verbatim 0.1.4/Verbatim.app" /Applications/ && xattr -dr com.apple.quarantine /Applications/Verbatim.app && open /Applications/Verbatim.app
+   ```
+   You can also double-click `Install Verbatim.command` in the DMG. If macOS blocks the script, use the Terminal line.
+3. Install the Azure CLI (`brew install azure-cli`), run `az login`, and put your Speech resource's endpoint in the config (Settings… > Open Config File). See [Azure setup](#azure-setup).
+4. Press **⌃⌥⇧⌘D**, speak, and press it again.
+
+## Build from source
 
 Requirements: macOS 14 or later, Homebrew Rust (`brew install rust`), the Azure CLI (`brew install azure-cli`), and an Azure Speech resource (see [Azure setup](#azure-setup)).
 
