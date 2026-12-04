@@ -1,0 +1,28 @@
+[package]
+name = "verbatim"
+version = "0.1.4"
+edition = "2024"
+description = "Menu-bar dictation for macOS with cloud speech-to-text"
+publish = false
+
+[dependencies]
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = "0.3"
+block2 = "0.6"
+global-hotkey = "0.10"
+cpal = "0.18"
+flacenc = "0.5"
+ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier"] }
+security-framework = "3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.9"
+toml_edit = "0.23"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "abort"
