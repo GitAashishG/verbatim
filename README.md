@@ -165,4 +165,4 @@ v0.2 adds an optional AI polish pass: an Azure OpenAI "programming copy editor" 
 
 ## License
 
-MIT (pending confirmation).
+MIT. See [LICENSE](LICENSE).
