@@ -153,6 +153,20 @@ fn now() -> u64 {
 }
 
 impl EntraToken {
+    #[cfg(test)]
+    pub(crate) fn for_test(value: &str, expires: u64) -> Self {
+        Self(Mutex::new(Token {
+            value: value.into(),
+            expires,
+        }))
+    }
+
+    /// Returns a still-valid token from memory. Polish uses this to avoid waiting for Azure CLI.
+    pub fn cached(&self) -> Option<String> {
+        let t = self.0.lock().ok()?;
+        (!t.value.is_empty() && t.expires > now() + 300).then(|| t.value.clone())
+    }
+
     pub fn get(&self, force: bool) -> Result<String, String> {
         let mut t = self.0.lock().unwrap();
         if !force && !t.value.is_empty() && t.expires > now() + 300 {

@@ -25,8 +25,8 @@ impl Client {
     pub fn new(token: Arc<EntraToken>) -> Self {
         let agent = ureq::Agent::config_builder()
             .http_status_as_error(false)
-            .timeout_connect(Some(Duration::from_secs(15)))
-            .timeout_global(Some(Duration::from_secs(300)))
+            .timeout_connect(Some(Duration::from_secs(2)))
+            .timeout_global(Some(Duration::from_secs(3)))
             .build()
             .into();
         Self { agent, token }
@@ -42,46 +42,40 @@ impl Client {
         }
         let url = chat_url(endpoint);
         let body = request_body(model, text);
-        let mut retried = false;
-        let mut auth_ms = 0;
-        loop {
-            let auth_start = Instant::now();
-            let token = self.token.get(retried)?;
-            auth_ms += auth_start.elapsed().as_millis() as u64;
-            let request_start = Instant::now();
-            let mut response = self
-                .agent
-                .post(&url)
-                .header("Authorization", format!("Bearer {token}"))
-                .header("Content-Type", "application/json")
-                .send(&body)
-                .map_err(|e| format!("Azure OpenAI request failed: {e}"))?;
-            let status = response.status().as_u16();
-            if (status == 401 || status == 403) && !retried {
-                retried = true;
-                continue;
-            }
-            if status != 200 {
-                return Err(format!("Azure OpenAI returned HTTP {status}."));
-            }
-            let response_body = response
-                .body_mut()
-                .with_config()
-                .limit(64 * 1024 * 1024)
-                .read_to_string()
-                .map_err(|e| format!("Azure OpenAI response unreadable: {e}"))?;
-            let request_ms = request_start.elapsed().as_millis() as u64;
-            let text = parse_response(&response_body)?;
-            if text.is_empty() {
-                return Err("Azure OpenAI returned no transcript text.".into());
-            }
-            return Ok(Output {
-                text,
-                model: model.into(),
-                auth_ms,
-                request_ms,
-            });
+        let auth_start = Instant::now();
+        let token = self
+            .token
+            .cached()
+            .ok_or("Polish skipped: Entra token was not ready; raw transcript used.")?;
+        let auth_ms = auth_start.elapsed().as_millis() as u64;
+        let request_start = Instant::now();
+        let mut response = self
+            .agent
+            .post(&url)
+            .header("Authorization", format!("Bearer {token}"))
+            .header("Content-Type", "application/json")
+            .send(&body)
+            .map_err(|e| format!("Azure OpenAI request failed: {e}"))?;
+        if response.status().as_u16() != 200 {
+            return Err(format!("Azure OpenAI returned HTTP {}.", response.status()));
         }
+        let response_body = response
+            .body_mut()
+            .with_config()
+            .limit(64 * 1024 * 1024)
+            .read_to_string()
+            .map_err(|e| format!("Azure OpenAI response unreadable: {e}"))?;
+        let request_ms = request_start.elapsed().as_millis() as u64;
+        let text = parse_response(&response_body)?;
+        if text.is_empty() {
+            return Err("Azure OpenAI returned no transcript text.".into());
+        }
+        Ok(Output {
+            text,
+            model: model.into(),
+            auth_ms,
+            request_ms,
+        })
     }
 
     pub fn warm(&self, cfg: &PolishConfig) {
@@ -196,6 +190,8 @@ fn parse_response(body: &str) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::net::TcpListener;
+    use std::thread;
 
     #[test]
     fn target_uri_maps_to_v1_chat_completions() {
@@ -212,7 +208,8 @@ mod tests {
     #[test]
     fn request_keeps_transcript_separate_and_compact() {
         let value: serde_json::Value =
-            serde_json::from_str(&request_body("polish-model", "the Tern daemon broke C#")).unwrap();
+            serde_json::from_str(&request_body("polish-model", "the Tern daemon broke C#"))
+                .unwrap();
         assert_eq!(value["model"], "polish-model");
         assert_eq!(value["messages"][1]["content"], "the Tern daemon broke C#");
         assert_eq!(value["store"], false);
@@ -225,6 +222,43 @@ mod tests {
             serde_json::from_str(&request_body("polish-model", &long)).unwrap();
         assert!(value["max_completion_tokens"].as_u64().unwrap() > 128);
         assert!(value["max_completion_tokens"].as_u64().unwrap() <= 4096);
+    }
+
+    #[test]
+    fn stalled_polish_falls_back_within_four_seconds() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = thread::spawn(move || {
+            let _socket = listener.accept().unwrap();
+            thread::sleep(Duration::from_secs(4));
+        });
+        let expires = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+            + 600;
+        let client = Client::new(Arc::new(EntraToken::for_test("token", expires)));
+        let cfg = PolishConfig {
+            endpoint: format!("http://{address}/openai/responses"),
+            deployment: "model".into(),
+        };
+        let started = Instant::now();
+        let error = client.run(&cfg, "raw transcript").unwrap_err();
+        let elapsed = started.elapsed();
+        assert!(
+            elapsed >= Duration::from_millis(2_500),
+            "{elapsed:?}: {error}"
+        );
+        assert!(
+            elapsed < Duration::from_millis(3_800),
+            "{elapsed:?}: {error}"
+        );
+        let message = error.to_lowercase();
+        assert!(
+            message.contains("timed out") || message.contains("timeout"),
+            "{error}"
+        );
+        server.join().unwrap();
     }
 
     #[test]

@@ -6,16 +6,19 @@ FluidVoice stays the quick, on-device option. Use Verbatim for prompts, long not
 
 ## Quick start (download, no build)
 
-1. Download `Verbatim-0.1.4-arm64.dmg` from [Releases](https://github.com/GitAashishG/verbatim/releases/latest). It needs Apple Silicon and macOS 14 or later.
+1. Download `Verbatim-0.2.0-arm64.dmg` from [Releases](https://github.com/GitAashishG/verbatim/releases/latest). It needs Apple Silicon and macOS 14 or later.
 2. Open the DMG, then paste this into Terminal. Verbatim is ad-hoc signed with no Apple Developer ID, so macOS blocks it until the download quarantine flag is cleared:
    ```sh
-   cp -R "/Volumes/Verbatim 0.1.4/Verbatim.app" /Applications/ && xattr -dr com.apple.quarantine /Applications/Verbatim.app && open /Applications/Verbatim.app
+   cp -R "/Volumes/Verbatim 0.2.0/Verbatim.app" /Applications/ && xattr -dr com.apple.quarantine /Applications/Verbatim.app && open /Applications/Verbatim.app
    ```
    You can also double-click `Install Verbatim.command` in the DMG. If macOS blocks the script, use the Terminal line.
 3. Install the Azure CLI (`brew install azure-cli`), run `az login`, and put your Speech resource's endpoint in the config (Settings… > Open Config File). See [Azure setup](#azure-setup).
 4. Press **⌃⌥⇧⌘D**, speak, and press it again.
 
 ## Build from source
+
+Pushing a `v*` tag runs `.github/workflows/release.yml` on a GitHub-hosted macOS runner. It tests both product profiles, builds the public Verbatim DMG and publishes it to that GitHub Release. Dictate configuration is not available to the runner. Maintainers can run the same packaging locally with `make dmg`.
+
 
 Requirements: macOS 14 or later, Homebrew Rust (`brew install rust`), the Azure CLI (`brew install azure-cli`), and an Azure Speech resource (see [Azure setup](#azure-setup)).
 
@@ -184,7 +187,7 @@ Idle, Verbatim uses about 12 MB of memory footprint, the same as a bare AppKit m
 
 The polish shortcut runs an optional Azure OpenAI request after speech recognition. It asks a copy editor to remove filler words and false starts, and fix grammar and punctuation. It preserves the wording, order, technical names, code, commands, URLs and numbers, and returns no commentary. It uses Azure OpenAI's v1 chat-completions route. The polish model receives only the completed transcript. The shared vocabulary remains on the MAI transcription request and is not sent to the polish model.
 
-For reasoning-capable deployments, polish explicitly uses `reasoning_effort: "none"`. The completion budget scales with transcript length, so short requests do not reserve unnecessary reasoning or output capacity. The app warms Entra and the Azure connection while recording. The warmed request target is below 1.5 seconds for a normal short transcript.
+For reasoning-capable deployments, polish explicitly uses `reasoning_effort: "none"`. The completion budget scales with transcript length, so short requests do not reserve unnecessary reasoning or output capacity. The app warms Entra and the Azure connection while recording. Polish has a hard 3-second request deadline. If it expires, Verbatim delivers the raw transcript and records the timeout in History.
 
 Configure an Azure OpenAI resource with a deployment that supports v1 chat completions:
 

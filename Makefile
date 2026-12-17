@@ -25,7 +25,7 @@ SIGN := $(shell security find-certificate -c "$(SIGN_NAME)" >/dev/null 2>&1 && e
 GUARD = env -u $(INSTANCE_ENV) $(CARGO_BIN) install-check || [ "$(FORCE)" = 1 ]
 STOP = pkill -x $(BINARY) 2>/dev/null; for i in $$(seq 50); do pgrep -x $(BINARY) >/dev/null || break; sleep 0.1; done
 
-.PHONY: all build app install install-dictate uninstall test test-all clean signing-identity
+.PHONY: all build app dmg install install-dictate uninstall test test-all clean signing-identity
 
 all: app
 
@@ -48,6 +48,9 @@ app: build
 	@codesign -f -s "$(SIGN)" --identifier $(ID) $(APP)
 	@echo "Signed with: $(if $(filter -,$(SIGN)),ad hoc (grants reset on each install; see scripts/signing-identity.sh),$(SIGN))"
 	@echo "Built $(APP)"
+
+dmg:
+	@scripts/make-dmg.sh
 
 install: app
 	@$(GUARD)
