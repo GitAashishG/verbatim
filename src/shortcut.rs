@@ -2,23 +2,87 @@
 
 /// (virtual key code, `global-hotkey` code name, label)
 const KEYS: &[(u16, &str, &str)] = &[
-    (0, "KeyA", "A"), (11, "KeyB", "B"), (8, "KeyC", "C"), (2, "KeyD", "D"), (14, "KeyE", "E"), (3, "KeyF", "F"),
-    (5, "KeyG", "G"), (4, "KeyH", "H"), (34, "KeyI", "I"), (38, "KeyJ", "J"), (40, "KeyK", "K"), (37, "KeyL", "L"),
-    (46, "KeyM", "M"), (45, "KeyN", "N"), (31, "KeyO", "O"), (35, "KeyP", "P"), (12, "KeyQ", "Q"), (15, "KeyR", "R"),
-    (1, "KeyS", "S"), (17, "KeyT", "T"), (32, "KeyU", "U"), (9, "KeyV", "V"), (13, "KeyW", "W"), (7, "KeyX", "X"),
-    (16, "KeyY", "Y"), (6, "KeyZ", "Z"),
-    (29, "Digit0", "0"), (18, "Digit1", "1"), (19, "Digit2", "2"), (20, "Digit3", "3"), (21, "Digit4", "4"),
-    (23, "Digit5", "5"), (22, "Digit6", "6"), (26, "Digit7", "7"), (28, "Digit8", "8"), (25, "Digit9", "9"),
-    (49, "Space", "Space"), (36, "Enter", "↩"), (48, "Tab", "⇥"), (51, "Backspace", "⌫"), (117, "Delete", "⌦"),
-    (53, "Escape", "⎋"), (50, "Backquote", "`"), (27, "Minus", "-"), (24, "Equal", "="), (33, "BracketLeft", "["),
-    (30, "BracketRight", "]"), (42, "Backslash", "\\"), (41, "Semicolon", ";"), (39, "Quote", "'"), (43, "Comma", ","),
-    (47, "Period", "."), (44, "Slash", "/"),
-    (123, "ArrowLeft", "←"), (124, "ArrowRight", "→"), (125, "ArrowDown", "↓"), (126, "ArrowUp", "↑"),
-    (115, "Home", "↖"), (119, "End", "↘"), (116, "PageUp", "⇞"), (121, "PageDown", "⇟"),
-    (122, "F1", "F1"), (120, "F2", "F2"), (99, "F3", "F3"), (118, "F4", "F4"), (96, "F5", "F5"), (97, "F6", "F6"),
-    (98, "F7", "F7"), (100, "F8", "F8"), (101, "F9", "F9"), (109, "F10", "F10"), (103, "F11", "F11"), (111, "F12", "F12"),
-    (105, "F13", "F13"), (107, "F14", "F14"), (113, "F15", "F15"), (106, "F16", "F16"), (64, "F17", "F17"),
-    (79, "F18", "F18"), (80, "F19", "F19"), (90, "F20", "F20"),
+    (0, "KeyA", "A"),
+    (11, "KeyB", "B"),
+    (8, "KeyC", "C"),
+    (2, "KeyD", "D"),
+    (14, "KeyE", "E"),
+    (3, "KeyF", "F"),
+    (5, "KeyG", "G"),
+    (4, "KeyH", "H"),
+    (34, "KeyI", "I"),
+    (38, "KeyJ", "J"),
+    (40, "KeyK", "K"),
+    (37, "KeyL", "L"),
+    (46, "KeyM", "M"),
+    (45, "KeyN", "N"),
+    (31, "KeyO", "O"),
+    (35, "KeyP", "P"),
+    (12, "KeyQ", "Q"),
+    (15, "KeyR", "R"),
+    (1, "KeyS", "S"),
+    (17, "KeyT", "T"),
+    (32, "KeyU", "U"),
+    (9, "KeyV", "V"),
+    (13, "KeyW", "W"),
+    (7, "KeyX", "X"),
+    (16, "KeyY", "Y"),
+    (6, "KeyZ", "Z"),
+    (29, "Digit0", "0"),
+    (18, "Digit1", "1"),
+    (19, "Digit2", "2"),
+    (20, "Digit3", "3"),
+    (21, "Digit4", "4"),
+    (23, "Digit5", "5"),
+    (22, "Digit6", "6"),
+    (26, "Digit7", "7"),
+    (28, "Digit8", "8"),
+    (25, "Digit9", "9"),
+    (49, "Space", "Space"),
+    (36, "Enter", "↩"),
+    (48, "Tab", "⇥"),
+    (51, "Backspace", "⌫"),
+    (117, "Delete", "⌦"),
+    (53, "Escape", "⎋"),
+    (50, "Backquote", "`"),
+    (27, "Minus", "-"),
+    (24, "Equal", "="),
+    (33, "BracketLeft", "["),
+    (30, "BracketRight", "]"),
+    (42, "Backslash", "\\"),
+    (41, "Semicolon", ";"),
+    (39, "Quote", "'"),
+    (43, "Comma", ","),
+    (47, "Period", "."),
+    (44, "Slash", "/"),
+    (123, "ArrowLeft", "←"),
+    (124, "ArrowRight", "→"),
+    (125, "ArrowDown", "↓"),
+    (126, "ArrowUp", "↑"),
+    (115, "Home", "↖"),
+    (119, "End", "↘"),
+    (116, "PageUp", "⇞"),
+    (121, "PageDown", "⇟"),
+    (122, "F1", "F1"),
+    (120, "F2", "F2"),
+    (99, "F3", "F3"),
+    (118, "F4", "F4"),
+    (96, "F5", "F5"),
+    (97, "F6", "F6"),
+    (98, "F7", "F7"),
+    (100, "F8", "F8"),
+    (101, "F9", "F9"),
+    (109, "F10", "F10"),
+    (103, "F11", "F11"),
+    (111, "F12", "F12"),
+    (105, "F13", "F13"),
+    (107, "F14", "F14"),
+    (113, "F15", "F15"),
+    (106, "F16", "F16"),
+    (64, "F17", "F17"),
+    (79, "F18", "F18"),
+    (80, "F19", "F19"),
+    (90, "F20", "F20"),
 ];
 
 // NSEvent modifier flags (device independent).
@@ -37,12 +101,19 @@ pub struct Combo {
 }
 
 pub fn mods_label(mods: u64) -> String {
-    [(CONTROL, "⌃"), (OPTION, "⌥"), (SHIFT, "⇧"), (COMMAND, "⌘")].iter().filter(|(m, _)| mods & m != 0).map(|(_, s)| *s).collect()
+    [(CONTROL, "⌃"), (OPTION, "⌥"), (SHIFT, "⇧"), (COMMAND, "⌘")]
+        .iter()
+        .filter(|(m, _)| mods & m != 0)
+        .map(|(_, s)| *s)
+        .collect()
 }
 
 impl Combo {
     pub fn new(key: u16, flags: u64) -> Self {
-        Self { mods: flags & MODS, key }
+        Self {
+            mods: flags & MODS,
+            key,
+        }
     }
 
     fn entry(&self) -> Option<&'static (u16, &'static str, &'static str)> {
@@ -55,7 +126,16 @@ impl Combo {
 
     /// The settings string, e.g. "ctrl+alt+shift+cmd+KeyD". None for keys Verbatim can't register.
     pub fn config_string(&self) -> Option<String> {
-        let mut parts: Vec<&str> = [(CONTROL, "ctrl"), (OPTION, "alt"), (SHIFT, "shift"), (COMMAND, "cmd")].iter().filter(|(m, _)| self.mods & m != 0).map(|(_, s)| *s).collect();
+        let mut parts: Vec<&str> = [
+            (CONTROL, "ctrl"),
+            (OPTION, "alt"),
+            (SHIFT, "shift"),
+            (COMMAND, "cmd"),
+        ]
+        .iter()
+        .filter(|(m, _)| self.mods & m != 0)
+        .map(|(_, s)| *s)
+        .collect();
         parts.push(self.entry()?.1);
         Some(parts.join("+"))
     }
@@ -72,7 +152,15 @@ impl Combo {
                 "cmd" | "command" | "super" | "meta" => mods |= COMMAND,
                 _ => {
                     let lower = t.to_lowercase();
-                    key = KEYS.iter().find(|k| k.1.to_lowercase() == lower || k.2.to_lowercase() == lower || k.1.to_lowercase() == format!("key{lower}") || k.1.to_lowercase() == format!("digit{lower}")).map(|k| k.0);
+                    key = KEYS
+                        .iter()
+                        .find(|k| {
+                            k.1.to_lowercase() == lower
+                                || k.2.to_lowercase() == lower
+                                || k.1.to_lowercase() == format!("key{lower}")
+                                || k.1.to_lowercase() == format!("digit{lower}")
+                        })
+                        .map(|k| k.0);
                 }
             }
         }
@@ -123,12 +211,23 @@ pub enum Trigger {
 impl Trigger {
     /// "ctrl+alt+Space", "tap:RightCommand" or "doubletap:RightCommand".
     pub fn parse(s: &str) -> Option<Self> {
-        let tap = |name: &str| MOD_KEYS.iter().find(|m| m.1.eq_ignore_ascii_case(name)).map(|m| m.0);
+        let tap = |name: &str| {
+            MOD_KEYS
+                .iter()
+                .find(|m| m.1.eq_ignore_ascii_case(name))
+                .map(|m| m.0)
+        };
         if let Some(n) = s.strip_prefix("tap:") {
-            return Some(Trigger::Tap { key: tap(n)?, double: false });
+            return Some(Trigger::Tap {
+                key: tap(n)?,
+                double: false,
+            });
         }
         if let Some(n) = s.strip_prefix("doubletap:") {
-            return Some(Trigger::Tap { key: tap(n)?, double: true });
+            return Some(Trigger::Tap {
+                key: tap(n)?,
+                double: true,
+            });
         }
         Combo::from_config(s).map(Trigger::Combo)
     }
@@ -136,14 +235,22 @@ impl Trigger {
     pub fn config_string(&self) -> Option<String> {
         match self {
             Trigger::Combo(c) => c.config_string(),
-            Trigger::Tap { key, double } => Some(format!("{}:{}", if *double { "doubletap" } else { "tap" }, mod_key(*key)?.1)),
+            Trigger::Tap { key, double } => Some(format!(
+                "{}:{}",
+                if *double { "doubletap" } else { "tap" },
+                mod_key(*key)?.1
+            )),
         }
     }
 
     pub fn label(&self) -> String {
         match self {
             Trigger::Combo(c) => c.label(),
-            Trigger::Tap { key, double } => format!("{} {}", mod_key(*key).map(|m| m.2).unwrap_or("?"), if *double { "double-tap" } else { "tap" }),
+            Trigger::Tap { key, double } => format!(
+                "{} {}",
+                mod_key(*key).map(|m| m.2).unwrap_or("?"),
+                if *double { "double-tap" } else { "tap" }
+            ),
         }
     }
 }
@@ -162,12 +269,20 @@ pub struct TapDetector {
 
 impl TapDetector {
     pub fn new(key: u16, double: bool, tap_ms: u64) -> Self {
-        Self { key, double, tap_ms, down_at: None, last_tap: None }
+        Self {
+            key,
+            double,
+            tap_ms,
+            down_at: None,
+            last_tap: None,
+        }
     }
 
     /// A flagsChanged event. Returns true when the (double) tap completes.
     pub fn on_flags(&mut self, key: u16, flags: u64, now: u64) -> bool {
-        let Some(&(_, _, _, own_dev, class)) = mod_key(self.key) else { return false };
+        let Some(&(_, _, _, own_dev, class)) = mod_key(self.key) else {
+            return false;
+        };
         if key != self.key {
             // Another modifier moved: whatever was in progress is a combination, not a tap.
             self.down_at = None;
@@ -177,12 +292,15 @@ impl TapDetector {
         if flags & class != 0 {
             // Pressed. Other modifier classes (or the other side of the same one) disqualify it; this is
             // also what keeps Hyperkey's Hyper (⌃⌥⇧⌘ added to every event) from ever counting.
-            let others = flags & (MODS | FN) & !class != 0 || (own_dev != 0 && flags & DEVICE_BITS & !own_dev & class_device_bits(class) != 0);
+            let others = flags & (MODS | FN) & !class != 0
+                || (own_dev != 0 && flags & DEVICE_BITS & !own_dev & class_device_bits(class) != 0);
             self.down_at = if others { None } else { Some(now) };
             return false;
         }
         // Released.
-        let Some(t) = self.down_at.take() else { return false };
+        let Some(t) = self.down_at.take() else {
+            return false;
+        };
         if now.saturating_sub(t) > self.tap_ms {
             self.last_tap = None;
             return false;
@@ -207,14 +325,20 @@ impl TapDetector {
 }
 
 fn class_device_bits(class: u64) -> u64 {
-    MOD_KEYS.iter().filter(|m| m.4 == class).map(|m| m.3).fold(0, |a, b| a | b)
+    MOD_KEYS
+        .iter()
+        .filter(|m| m.4 == class)
+        .map(|m| m.3)
+        .fold(0, |a, b| a | b)
 }
 
 /// Checks a modifier tap: warns about FluidVoice's key and keys macOS also uses.
 pub fn check_tap(key: u16, fluidvoice: &[Combo]) -> Option<String> {
     let label = mod_key(key).map(|m| m.2).unwrap_or("?");
     if fluidvoice.iter().any(|f| f.key == key) {
-        return Some(format!("{label} is FluidVoice's dictation key; both apps would start at once."));
+        return Some(format!(
+            "{label} is FluidVoice's dictation key; both apps would start at once."
+        ));
     }
     match key {
         63 => Some("Fn 🌐 may also open the emoji picker or start macOS dictation (System Settings > Keyboard).".into()),
@@ -229,7 +353,9 @@ pub enum Verdict {
 }
 
 fn is_typing_key(key: u16) -> bool {
-    KEYS.iter().any(|k| k.0 == key && (k.2.chars().count() == 1 && !"←→↓↑↖↘⇞⇟⌫⌦⎋⇥↩".contains(k.2) || k.1 == "Space"))
+    KEYS.iter().any(|k| {
+        k.0 == key && (k.2.chars().count() == 1 && !"←→↓↑↖↘⇞⇟⌫⌦⎋⇥↩".contains(k.2) || k.1 == "Space")
+    })
 }
 
 /// Shortcuts macOS (or every app) already uses.
@@ -251,7 +377,11 @@ const SYSTEM: &[(u64, u16, &str)] = &[
     (CONTROL, 124, "Move one space right"),
     (COMMAND | OPTION, 2, "Show or hide the Dock"),
     (CONTROL | COMMAND, 3, "Full screen"),
-    (SHIFT | COMMAND, 6, "Fn/Globe dictation shortcut in some setups"),
+    (
+        SHIFT | COMMAND,
+        6,
+        "Fn/Globe dictation shortcut in some setups",
+    ),
 ];
 
 /// Checks a recorded combination. Refuses ones that would fire while typing; warns about known collisions.
@@ -263,22 +393,46 @@ pub fn check(c: &Combo, fluidvoice: &[Combo]) -> Verdict {
     // Alone, only F13-F20 are safe: they type nothing and macOS gives them no default meaning.
     const SPARE: [u16; 8] = [105, 107, 113, 106, 64, 79, 80, 90];
     if c.mods == 0 && !SPARE.contains(&c.key) {
-        return Verdict::Refuse(format!("{} alone would fire while you type. Add ⌃, ⌥ or ⌘.", c.label()));
+        return Verdict::Refuse(format!(
+            "{} alone would fire while you type. Add ⌃, ⌥ or ⌘.",
+            c.label()
+        ));
     }
     if c.mods == SHIFT && typing {
         return Verdict::Refuse(format!("{} types a character. Add ⌃, ⌥ or ⌘.", c.label()));
     }
-    if let Some(f) = fluidvoice.iter().find(|f| f.key == c.key && f.mods == c.mods) {
-        return Verdict::Accept { warning: Some(format!("{} is also FluidVoice's dictation shortcut.", f.label())) };
+    if let Some(f) = fluidvoice
+        .iter()
+        .find(|f| f.key == c.key && f.mods == c.mods)
+    {
+        return Verdict::Accept {
+            warning: Some(format!(
+                "{} is also FluidVoice's dictation shortcut.",
+                f.label()
+            )),
+        };
     }
     if let Some((_, _, what)) = SYSTEM.iter().find(|(m, k, _)| *m == c.mods && *k == c.key) {
-        return Verdict::Accept { warning: Some(format!("{} is macOS's \"{what}\" shortcut; macOS may take it first.", c.label())) };
+        return Verdict::Accept {
+            warning: Some(format!(
+                "{} is macOS's \"{what}\" shortcut; macOS may take it first.",
+                c.label()
+            )),
+        };
     }
     if c.mods == COMMAND || c.mods == COMMAND | SHIFT {
-        return Verdict::Accept { warning: Some(format!("Apps commonly use {}; Verbatim will take it from them everywhere.", c.label())) };
+        return Verdict::Accept {
+            warning: Some(format!(
+                "Apps commonly use {}; {} will take it from them everywhere.",
+                c.label(),
+                crate::product::DISPLAY_NAME
+            )),
+        };
     }
     if c.mods == OPTION && typing {
-        return Verdict::Accept { warning: Some(format!("{} normally types a special character.", c.label())) };
+        return Verdict::Accept {
+            warning: Some(format!("{} normally types a special character.", c.label())),
+        };
     }
     Verdict::Accept { warning: None }
 }
@@ -293,7 +447,12 @@ pub fn fluidvoice_shortcuts() -> Vec<Combo> {
         mods: u64,
     }
     let mut out = Vec::new();
-    let Ok(o) = std::process::Command::new("/usr/bin/defaults").args(["export", "com.FluidApp.app", "-"]).output() else { return out };
+    let Ok(o) = std::process::Command::new("/usr/bin/defaults")
+        .args(["export", "com.FluidApp.app", "-"])
+        .output()
+    else {
+        return out;
+    };
     for key in ["PrimaryDictationShortcuts", "HotkeyShortcutKey"] {
         let Ok(x) = std::process::Command::new("/usr/bin/plutil")
             .args(["-extract", key, "raw", "-o", "-", "-"])
@@ -308,8 +467,12 @@ pub fn fluidvoice_shortcuts() -> Vec<Combo> {
         else {
             continue;
         };
-        let Ok(b64) = String::from_utf8(x.stdout) else { continue };
-        let Some(json) = base64_decode(b64.trim()) else { continue };
+        let Ok(b64) = String::from_utf8(x.stdout) else {
+            continue;
+        };
+        let Some(json) = base64_decode(b64.trim()) else {
+            continue;
+        };
         if let Ok(list) = serde_json::from_slice::<Vec<S>>(&json) {
             out.extend(list.into_iter().map(|s| Combo::new(s.key, s.mods)));
         } else if let Ok(s) = serde_json::from_slice::<S>(&json) {
@@ -350,28 +513,62 @@ mod tests {
     #[test]
     fn every_key_name_registers_with_global_hotkey() {
         for (vk, name, _) in KEYS {
-            let s = Combo { mods: CONTROL | OPTION, key: *vk }.config_string().unwrap();
+            let s = Combo {
+                mods: CONTROL | OPTION,
+                key: *vk,
+            }
+            .config_string()
+            .unwrap();
             assert!(s.parse::<global_hotkey::hotkey::HotKey>().is_ok(), "{name}");
-            assert_eq!(Combo::from_config(&s), Some(Combo { mods: CONTROL | OPTION, key: *vk }));
+            assert_eq!(
+                Combo::from_config(&s),
+                Some(Combo {
+                    mods: CONTROL | OPTION,
+                    key: *vk
+                })
+            );
         }
     }
 
     #[test]
     fn default_and_labels() {
         assert_eq!(label(crate::config::DEFAULT_SHORTCUT), "⌃⌥⇧⌘D");
-        assert_eq!(Combo::new(49, CONTROL | OPTION | (1 << 8)).label(), "⌃⌥Space");
+        assert_eq!(
+            Combo::new(49, CONTROL | OPTION | (1 << 8)).label(),
+            "⌃⌥Space"
+        );
     }
 
     #[test]
     fn refuses_typing_keys_and_flags_collisions() {
         assert!(matches!(check(&Combo::new(2, 0), &[]), Verdict::Refuse(_)));
-        assert!(matches!(check(&Combo::new(2, SHIFT), &[]), Verdict::Refuse(_)));
-        assert!(matches!(check(&Combo::new(96, 0), &[]), Verdict::Refuse(_)), "F5 alone is a media key");
-        assert!(matches!(check(&Combo::new(105, 0), &[]), Verdict::Accept { warning: None }), "F13 alone is fine");
-        assert!(matches!(check(&Combo::new(49, COMMAND), &[]), Verdict::Accept { warning: Some(_) }));
+        assert!(matches!(
+            check(&Combo::new(2, SHIFT), &[]),
+            Verdict::Refuse(_)
+        ));
+        assert!(
+            matches!(check(&Combo::new(96, 0), &[]), Verdict::Refuse(_)),
+            "F5 alone is a media key"
+        );
+        assert!(
+            matches!(
+                check(&Combo::new(105, 0), &[]),
+                Verdict::Accept { warning: None }
+            ),
+            "F13 alone is fine"
+        );
+        assert!(matches!(
+            check(&Combo::new(49, COMMAND), &[]),
+            Verdict::Accept { warning: Some(_) }
+        ));
         let fv = [Combo::new(2, CONTROL | OPTION)];
-        assert!(matches!(check(&Combo::new(2, CONTROL | OPTION), &fv), Verdict::Accept { warning: Some(w) } if w.contains("FluidVoice")));
-        assert!(matches!(check(&Combo::new(2, CONTROL | OPTION | SHIFT | COMMAND), &fv), Verdict::Accept { warning: None }));
+        assert!(
+            matches!(check(&Combo::new(2, CONTROL | OPTION), &fv), Verdict::Accept { warning: Some(w) } if w.contains("FluidVoice"))
+        );
+        assert!(matches!(
+            check(&Combo::new(2, CONTROL | OPTION | SHIFT | COMMAND), &fv),
+            Verdict::Accept { warning: None }
+        ));
     }
 
     const RCMD: u16 = 54;
@@ -441,7 +638,11 @@ mod tests {
             assert_eq!(Trigger::parse(s).unwrap().config_string().unwrap(), s);
         }
         assert_eq!(label("tap:RightCommand"), "Right ⌘ tap");
-        assert!(check_tap(61, &[Combo::new(61, 0)]).unwrap().contains("FluidVoice"));
+        assert!(
+            check_tap(61, &[Combo::new(61, 0)])
+                .unwrap()
+                .contains("FluidVoice")
+        );
         assert!(check_tap(54, &[Combo::new(61, 0)]).is_none());
     }
 }

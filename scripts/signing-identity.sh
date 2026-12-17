@@ -13,7 +13,13 @@
 # To remove it: security delete-identity -c "Verbatim Local Signing"
 set -euo pipefail
 
-NAME="Verbatim Local Signing"
+if [[ ${1:-verbatim} == dictate ]]; then
+    NAME="Dictate Local Signing"
+    INSTALL="make install-dictate"
+else
+    NAME="Verbatim Local Signing"
+    INSTALL="make install"
+fi
 KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
 
 if security find-certificate -c "$NAME" "$KEYCHAIN" >/dev/null 2>&1; then
@@ -34,4 +40,4 @@ chmod 700 "$dir"
 security import "$dir/key.pem" -k "$KEYCHAIN" -t priv -T /usr/bin/codesign >/dev/null
 security import "$dir/cert.pem" -k "$KEYCHAIN" -t cert >/dev/null
 
-echo "Created \"$NAME\". Next: make install (then grant Microphone, Input Monitoring and Accessibility once)."
+echo "Created \"$NAME\". Next: $INSTALL (then grant Microphone, Input Monitoring and Accessibility once)."

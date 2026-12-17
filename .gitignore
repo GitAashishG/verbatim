@@ -2,3 +2,8 @@
 /.scratch
 /build
 *.app
+config.local.toml
+.env
+.env.*
+/history
+/*.log

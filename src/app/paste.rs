@@ -14,8 +14,16 @@ unsafe extern "C" {
     fn AXUIElementCreateApplication(pid: i32) -> *mut c_void;
     fn AXUIElementCreateSystemWide() -> *mut c_void;
     fn AXUIElementGetPid(element: *const c_void, pid: *mut i32) -> i32;
-    fn AXUIElementCopyAttributeValue(element: *const c_void, attribute: *const c_void, value: *mut *mut c_void) -> i32;
-    fn AXUIElementSetAttributeValue(element: *const c_void, attribute: *const c_void, value: *const c_void) -> i32;
+    fn AXUIElementCopyAttributeValue(
+        element: *const c_void,
+        attribute: *const c_void,
+        value: *mut *mut c_void,
+    ) -> i32;
+    fn AXUIElementSetAttributeValue(
+        element: *const c_void,
+        attribute: *const c_void,
+        value: *const c_void,
+    ) -> i32;
     fn AXValueGetValue(value: *const c_void, kind: u32, out: *mut c_void) -> u8;
 }
 
@@ -73,7 +81,9 @@ enum Check {
 }
 
 fn check(before: Option<&FieldState>, after: Option<&FieldState>, looked_again: bool) -> Check {
-    let (Some(b), Some(a)) = (before, after) else { return Check::Unconfirmed("the app exposes no focused element") };
+    let (Some(b), Some(a)) = (before, after) else {
+        return Check::Unconfirmed("the app exposes no focused element");
+    };
     match changed(b, a) {
         Some(true) => Check::Verified,
         Some(false) if !looked_again => Check::LookAgain,
@@ -84,14 +94,21 @@ fn check(before: Option<&FieldState>, after: Option<&FieldState>, looked_again: 
 
 /// A change is any observable difference. With nothing observable there is no verdict.
 fn changed(before: &FieldState, after: &FieldState) -> Option<bool> {
-    let observable = before.chars.is_some() || before.caret.is_some() || before.value_hash.is_some();
+    let observable =
+        before.chars.is_some() || before.caret.is_some() || before.value_hash.is_some();
     observable.then(|| before != after)
 }
 
 fn attr(el: &AnyObject, name: &str) -> Option<Retained<AnyObject>> {
     let key = NSString::from_str(name);
     let mut out: *mut c_void = std::ptr::null_mut();
-    let err = unsafe { AXUIElementCopyAttributeValue((el as *const AnyObject).cast(), Retained::as_ptr(&key).cast(), &mut out) };
+    let err = unsafe {
+        AXUIElementCopyAttributeValue(
+            (el as *const AnyObject).cast(),
+            Retained::as_ptr(&key).cast(),
+            &mut out,
+        )
+    };
     if err != 0 || out.is_null() {
         return None;
     }
@@ -112,7 +129,9 @@ fn focused_app() -> Option<Retained<AnyObject>> {
 
 /// The focused element, from the focus owner first and the target app's own tree second.
 fn focused_element(pid: i32) -> Option<Retained<AnyObject>> {
-    focused_app().and_then(|app| attr(&app, "AXFocusedUIElement")).or_else(|| app_element(pid).and_then(|app| attr(&app, "AXFocusedUIElement")))
+    focused_app()
+        .and_then(|app| attr(&app, "AXFocusedUIElement"))
+        .or_else(|| app_element(pid).and_then(|app| attr(&app, "AXFocusedUIElement")))
 }
 
 /// Chromium (Chrome, Edge and their PWAs) and Electron build their accessibility tree only when asked;
@@ -121,7 +140,13 @@ fn focused_element(pid: i32) -> Option<Retained<AnyObject>> {
 fn wake_accessibility(app: &AnyObject) {
     let key = NSString::from_str("AXManualAccessibility");
     let yes = NSNumber::new_bool(true);
-    unsafe { AXUIElementSetAttributeValue((app as *const AnyObject).cast(), Retained::as_ptr(&key).cast(), Retained::as_ptr(&yes).cast()) };
+    unsafe {
+        AXUIElementSetAttributeValue(
+            (app as *const AnyObject).cast(),
+            Retained::as_ptr(&key).cast(),
+            Retained::as_ptr(&yes).cast(),
+        )
+    };
 }
 
 /// Asks the paste target and the current focus owner to build their accessibility trees. Called when recording
@@ -139,33 +164,66 @@ fn pid_of(el: &AnyObject) -> Option<i32> {
 }
 
 fn state(el: &AnyObject) -> FieldState {
-    let chars = attr(el, "AXNumberOfCharacters").and_then(|n| n.downcast::<NSNumber>().ok()).map(|n| n.longLongValue());
+    let chars = attr(el, "AXNumberOfCharacters")
+        .and_then(|n| n.downcast::<NSNumber>().ok())
+        .map(|n| n.longLongValue());
     let caret = attr(el, "AXSelectedTextRange").and_then(|v| {
         let mut r = CfRange::default();
-        (unsafe { AXValueGetValue(Retained::as_ptr(&v).cast(), AX_VALUE_CFRANGE, (&mut r as *mut CfRange).cast()) } != 0).then_some(r)
+        (unsafe {
+            AXValueGetValue(
+                Retained::as_ptr(&v).cast(),
+                AX_VALUE_CFRANGE,
+                (&mut r as *mut CfRange).cast(),
+            )
+        } != 0)
+            .then_some(r)
     });
     // Reading the whole value can be expensive in big documents; only fall back to it when nothing else exists.
     let value_hash = if chars.is_none() && caret.is_none() {
-        attr(el, "AXValue").and_then(|v| v.downcast::<NSString>().ok()).map(|s| {
-            use std::hash::{Hash, Hasher};
-            let mut h = std::collections::hash_map::DefaultHasher::new();
-            s.to_string().hash(&mut h);
-            h.finish()
-        })
+        attr(el, "AXValue")
+            .and_then(|v| v.downcast::<NSString>().ok())
+            .map(|s| {
+                use std::hash::{Hash, Hasher};
+                let mut h = std::collections::hash_map::DefaultHasher::new();
+                s.to_string().hash(&mut h);
+                h.finish()
+            })
     } else {
         None
     };
-    FieldState { chars, caret, value_hash }
+    FieldState {
+        chars,
+        caret,
+        value_hash,
+    }
 }
 
 impl Delegate {
     /// Starts an auto-paste of a finished transcript into `app` (already copied to the clipboard).
-    pub(super) fn begin_paste(&self, app: Retained<NSRunningApplication>, id: &str, text: &str, status: String) {
-        let name = app.localizedName().map(|n| n.to_string()).unwrap_or_else(|| "the previous app".into());
+    pub(super) fn begin_paste(
+        &self,
+        app: Retained<NSRunningApplication>,
+        id: &str,
+        text: &str,
+        status: String,
+    ) {
+        let name = app
+            .localizedName()
+            .map(|n| n.to_string())
+            .unwrap_or_else(|| "the previous app".into());
         let pid = app.processIdentifier();
         // Verbatim never takes focus, so the focus owner is still the target (or, for a web app, its browser).
         wake_paste_target(pid);
-        *self.ivars().paste.borrow_mut() = Some(PasteJob { id: id.into(), text: text.into(), status, pid, app: name, element: None, before: None, looked_again: false });
+        *self.ivars().paste.borrow_mut() = Some(PasteJob {
+            id: id.into(),
+            text: text.into(),
+            status,
+            pid,
+            app: name,
+            element: None,
+            before: None,
+            looked_again: false,
+        });
         app.activateWithOptions(NSApplicationActivationOptions::empty());
         self.after(0.2, sel!(pasteFocus:));
     }
@@ -182,14 +240,20 @@ impl Delegate {
             Some(j) => j.pid,
             None => return,
         };
-        let front = NSWorkspace::sharedWorkspace().frontmostApplication().map(|a| a.processIdentifier());
+        let front = NSWorkspace::sharedWorkspace()
+            .frontmostApplication()
+            .map(|a| a.processIdentifier());
         if let Some(why) = blocked(front, pid, unsafe { IsSecureEventInputEnabled() } != 0) {
             return self.paste_failed(why);
         }
         let element = focused_element(pid);
         if element.is_none() {
             // Diagnostics for unconfirmable pastes: which process owns focus (pids only, never text).
-            eprintln!("{} paste: no focused element (target pid {pid}, focus owner pid {:?})", stamp(), focused_app().as_deref().and_then(pid_of));
+            eprintln!(
+                "{} paste: no focused element (target pid {pid}, focus owner pid {:?})",
+                stamp(),
+                focused_app().as_deref().and_then(pid_of)
+            );
         }
         let before = element.as_deref().map(state);
         if let Some(j) = self.ivars().paste.borrow_mut().as_mut() {
@@ -223,18 +287,29 @@ impl Delegate {
 
     /// ⌘V went to the app: verified, or sent without a way to confirm it. No window either way.
     fn paste_done(&self, unconfirmed: Option<&str>) {
-        let Some(j) = self.ivars().paste.borrow_mut().take() else { return };
+        let Some(j) = self.ivars().paste.borrow_mut().take() else {
+            return;
+        };
         history::update(&j.id, |e| e.pasted = true);
         match unconfirmed {
             None => eprintln!("{} pasted into {} (verified)", stamp(), j.app),
-            Some(why) => eprintln!("{} pasted into {} (sent; not confirmed: {why})", stamp(), j.app),
+            Some(why) => eprintln!(
+                "{} pasted into {} (sent; not confirmed: {why})",
+                stamp(),
+                j.app
+            ),
         }
     }
 
     fn paste_failed(&self, why: &str) {
-        let Some(j) = self.ivars().paste.borrow_mut().take() else { return };
+        let Some(j) = self.ivars().paste.borrow_mut().take() else {
+            return;
+        };
         eprintln!("{} paste into {} failed: {why}", stamp(), j.app);
-        let status = format!("Not pasted into {}: {why}. The text is on the clipboard. {}", j.app, j.status);
+        let status = format!(
+            "Not pasted into {}: {why}. The text is on the clipboard. {}",
+            j.app, j.status
+        );
         self.show_result(Some(&j.id), &j.text, &status, false);
     }
 }
@@ -243,16 +318,49 @@ impl Delegate {
 mod tests {
     use super::*;
 
-    const CARET: fn(isize) -> Option<CfRange> = |l| Some(CfRange { location: l, length: 0 });
+    const CARET: fn(isize) -> Option<CfRange> = |l| {
+        Some(CfRange {
+            location: l,
+            length: 0,
+        })
+    };
 
     #[test]
     fn paste_counts_only_observed_changes() {
-        let a = FieldState { chars: Some(10), caret: CARET(10), value_hash: None };
-        assert_eq!(changed(&a, &FieldState { chars: Some(42), caret: CARET(42), value_hash: None }), Some(true));
+        let a = FieldState {
+            chars: Some(10),
+            caret: CARET(10),
+            value_hash: None,
+        };
+        assert_eq!(
+            changed(
+                &a,
+                &FieldState {
+                    chars: Some(42),
+                    caret: CARET(42),
+                    value_hash: None
+                }
+            ),
+            Some(true)
+        );
         // Replacing a selection of the same length keeps the count but moves the caret.
-        assert_eq!(changed(&a, &FieldState { chars: Some(10), caret: CARET(3), value_hash: None }), Some(true));
+        assert_eq!(
+            changed(
+                &a,
+                &FieldState {
+                    chars: Some(10),
+                    caret: CARET(3),
+                    value_hash: None
+                }
+            ),
+            Some(true)
+        );
         assert_eq!(changed(&a, &a), Some(false));
-        let blind = FieldState { chars: None, caret: None, value_hash: None };
+        let blind = FieldState {
+            chars: None,
+            caret: None,
+            value_hash: None,
+        };
         assert_eq!(changed(&blind, &blind), None);
     }
 
@@ -266,15 +374,45 @@ mod tests {
 
     #[test]
     fn unreadable_targets_count_as_sent_not_failed() {
-        let field = FieldState { chars: Some(10), caret: CARET(10), value_hash: None };
-        let grown = FieldState { chars: Some(30), caret: CARET(30), value_hash: None };
-        let blind = FieldState { chars: None, caret: None, value_hash: None };
+        let field = FieldState {
+            chars: Some(10),
+            caret: CARET(10),
+            value_hash: None,
+        };
+        let grown = FieldState {
+            chars: Some(30),
+            caret: CARET(30),
+            value_hash: None,
+        };
+        let blind = FieldState {
+            chars: None,
+            caret: None,
+            value_hash: None,
+        };
         assert_eq!(check(Some(&field), Some(&grown), false), Check::Verified);
         // A slow app gets a second look before the verdict.
         assert_eq!(check(Some(&field), Some(&field), false), Check::LookAgain);
-        assert!(matches!(check(Some(&field), Some(&field), true), Check::Unconfirmed(_)), "terminal: AX field unchanged");
-        assert!(matches!(check(None, None, false), Check::Unconfirmed(_)), "Chromium without an AX tree");
-        assert!(matches!(check(Some(&blind), Some(&blind), false), Check::Unconfirmed(_)), "element without text attributes");
-        assert!(matches!(check(Some(&field), None, false), Check::Unconfirmed(_)), "focus went away");
+        assert!(
+            matches!(
+                check(Some(&field), Some(&field), true),
+                Check::Unconfirmed(_)
+            ),
+            "terminal: AX field unchanged"
+        );
+        assert!(
+            matches!(check(None, None, false), Check::Unconfirmed(_)),
+            "Chromium without an AX tree"
+        );
+        assert!(
+            matches!(
+                check(Some(&blind), Some(&blind), false),
+                Check::Unconfirmed(_)
+            ),
+            "element without text attributes"
+        );
+        assert!(
+            matches!(check(Some(&field), None, false), Check::Unconfirmed(_)),
+            "focus went away"
+        );
     }
 }

@@ -10,7 +10,14 @@ type MachPort = *mut c_void;
 
 #[link(name = "ApplicationServices", kind = "framework")]
 unsafe extern "C" {
-    fn CGEventTapCreate(tap: u32, place: u32, options: u32, mask: u64, callback: extern "C" fn(*mut c_void, u32, *mut c_void, *mut c_void) -> *mut c_void, user: *mut c_void) -> MachPort;
+    fn CGEventTapCreate(
+        tap: u32,
+        place: u32,
+        options: u32,
+        mask: u64,
+        callback: extern "C" fn(*mut c_void, u32, *mut c_void, *mut c_void) -> *mut c_void,
+        user: *mut c_void,
+    ) -> MachPort;
     fn CGEventTapEnable(tap: MachPort, enable: bool);
     fn CGEventGetIntegerValueField(event: *mut c_void, field: u32) -> i64;
     fn CGEventGetFlags(event: *mut c_void) -> u64;
@@ -20,7 +27,11 @@ unsafe extern "C" {
 
 #[link(name = "CoreFoundation", kind = "framework")]
 unsafe extern "C" {
-    fn CFMachPortCreateRunLoopSource(alloc: *const c_void, port: MachPort, order: isize) -> *mut c_void;
+    fn CFMachPortCreateRunLoopSource(
+        alloc: *const c_void,
+        port: MachPort,
+        order: isize,
+    ) -> *mut c_void;
     fn CFMachPortInvalidate(port: MachPort);
     fn CFRunLoopGetMain() -> *mut c_void;
     fn CFRunLoopAddSource(rl: *mut c_void, source: *mut c_void, mode: *const c_void);
@@ -42,7 +53,7 @@ const MASK: u64 = 1 << KEY_DOWN | 1 << FLAGS_CHANGED | 1 << 1 | 1 << 3 | 1 << 25
 struct Tap {
     port: MachPort,
     source: *mut c_void,
-    detector: TapDetector,
+    detectors: Vec<(TapDetector, bool)>,
 }
 
 thread_local! {
@@ -50,11 +61,19 @@ thread_local! {
 }
 
 fn now_ms() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as u64
 }
 
-extern "C" fn callback(_proxy: *mut c_void, kind: u32, event: *mut c_void, _user: *mut c_void) -> *mut c_void {
-    let mut fired = false;
+extern "C" fn callback(
+    _proxy: *mut c_void,
+    kind: u32,
+    event: *mut c_void,
+    _user: *mut c_void,
+) -> *mut c_void {
+    let mut fired = None;
     TAP.with(|t| {
         let mut t = t.borrow_mut();
         let Some(tap) = t.as_mut() else { return };
@@ -63,15 +82,29 @@ extern "C" fn callback(_proxy: *mut c_void, kind: u32, event: *mut c_void, _user
             FLAGS_CHANGED => {
                 let key = unsafe { CGEventGetIntegerValueField(event, KEYCODE_FIELD) } as u16;
                 let flags = unsafe { CGEventGetFlags(event) };
-                fired = tap.detector.on_flags(key, flags, now_ms());
+                for (detector, polish) in &mut tap.detectors {
+                    if detector.on_flags(key, flags, now_ms()) {
+                        fired = Some(*polish);
+                        break;
+                    }
+                }
             }
-            _ => tap.detector.on_other_input(),
+            _ => {
+                for (detector, _) in &mut tap.detectors {
+                    detector.on_other_input();
+                }
+            }
         }
     });
-    if fired {
+    if let Some(polish) = fired {
         // Act after returning: event-tap callbacks must stay short.
         with_delegate(|d| unsafe {
-            let _: () = msg_send![d, performSelector: sel!(toggleRecording:), withObject: Option::<&AnyObject>::None, afterDelay: 0.0f64];
+            let selector = if polish {
+                sel!(togglePolishRecording:)
+            } else {
+                sel!(toggleRecording:)
+            };
+            let _: () = msg_send![d, performSelector: selector, withObject: Option::<&AnyObject>::None, afterDelay: 0.0f64];
         });
     }
     event // listen-only: the event passes through untouched
@@ -87,10 +120,19 @@ pub fn request() -> bool {
     unsafe { CGRequestListenEventAccess() }
 }
 
-/// Starts listening for taps of `key`. Err when Input Monitoring is not granted.
-pub fn install(key: u16, double: bool) -> Result<(), String> {
+/// Starts listening for any configured tap. The bool in each item selects polish on stop.
+pub fn install(shortcuts: &[(u16, bool, bool)]) -> Result<(), String> {
     uninstall();
-    let port = unsafe { CGEventTapCreate(SESSION_TAP, HEAD_INSERT, LISTEN_ONLY, MASK, callback, std::ptr::null_mut()) };
+    let port = unsafe {
+        CGEventTapCreate(
+            SESSION_TAP,
+            HEAD_INSERT,
+            LISTEN_ONLY,
+            MASK,
+            callback,
+            std::ptr::null_mut(),
+        )
+    };
     if port.is_null() {
         return Err("Input Monitoring permission is needed for modifier-tap shortcuts.".into());
     }
@@ -98,7 +140,22 @@ pub fn install(key: u16, double: bool) -> Result<(), String> {
         let source = CFMachPortCreateRunLoopSource(std::ptr::null(), port, 0);
         CFRunLoopAddSource(CFRunLoopGetMain(), source, kCFRunLoopCommonModes);
         CGEventTapEnable(port, true);
-        TAP.with(|t| *t.borrow_mut() = Some(Tap { port, source, detector: TapDetector::new(key, double, crate::shortcut::TAP_MS) }));
+        let detectors = shortcuts
+            .iter()
+            .map(|(key, double, polish)| {
+                (
+                    TapDetector::new(*key, *double, crate::shortcut::TAP_MS),
+                    *polish,
+                )
+            })
+            .collect();
+        TAP.with(|t| {
+            *t.borrow_mut() = Some(Tap {
+                port,
+                source,
+                detectors,
+            })
+        });
     }
     Ok(())
 }

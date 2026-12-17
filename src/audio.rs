@@ -39,9 +39,20 @@ impl Resampler {
             for (k, v) in row.iter_mut().enumerate() {
                 // Tap k sits at input offset (k - half + 1) from floor(t); distance from t:
                 let x = k as f64 - half as f64 + 1.0 - frac;
-                let sinc = if x == 0.0 { 1.0 } else { (std::f64::consts::PI * 2.0 * cutoff * x).sin() / (std::f64::consts::PI * x) / (2.0 * cutoff) };
+                let sinc = if x == 0.0 {
+                    1.0
+                } else {
+                    (std::f64::consts::PI * 2.0 * cutoff * x).sin()
+                        / (std::f64::consts::PI * x)
+                        / (2.0 * cutoff)
+                };
                 let w = x / half as f64; // -1..1
-                let blackman = if w.abs() >= 1.0 { 0.0 } else { 0.42 + 0.5 * (std::f64::consts::PI * w).cos() + 0.08 * (2.0 * std::f64::consts::PI * w).cos() };
+                let blackman = if w.abs() >= 1.0 {
+                    0.0
+                } else {
+                    0.42 + 0.5 * (std::f64::consts::PI * w).cos()
+                        + 0.08 * (2.0 * std::f64::consts::PI * w).cos()
+                };
                 *v = (sinc * blackman) as f32;
                 sum += sinc * blackman;
             }
@@ -49,7 +60,13 @@ impl Resampler {
                 *v /= sum as f32; // unity DC gain per phase
             }
         }
-        Self { step, half, table, buf: vec![0.0; half], t: half as f64 }
+        Self {
+            step,
+            half,
+            table,
+            buf: vec![0.0; half],
+            t: half as f64,
+        }
     }
 
     /// Appends input samples and emits every output sample whose kernel is fully covered.
@@ -130,12 +147,18 @@ pub struct Encoded {
 impl FlacWriter {
     pub fn new(file: Option<std::fs::File>) -> Self {
         let mut w = Self {
-            cfg: config::Encoder::default().into_verified().expect("default FLAC config is valid"),
+            cfg: config::Encoder::default()
+                .into_verified()
+                .expect("default FLAC config is valid"),
             info: StreamInfo::new(RATE as usize, 1, 16).expect("valid stream info"),
             fb: FrameBuf::with_size(1, BLOCK).expect("valid block size"),
             pending: Vec::with_capacity(BLOCK * 2),
             frame: flacenc::bitsink::ByteSink::new(),
-            out: if file.is_some() { None } else { Some(Vec::new()) },
+            out: if file.is_some() {
+                None
+            } else {
+                Some(Vec::new())
+            },
             file,
             len: 0,
             frame_no: 0,
@@ -160,7 +183,9 @@ impl FlacWriter {
                 Err(e) => {
                     eprintln!("recording file write failed, continuing in memory: {e}");
                     let mut kept = Vec::with_capacity(self.len as usize);
-                    let _ = f.seek(SeekFrom::Start(0)).and_then(|_| Read::by_ref(f).take(self.len).read_to_end(&mut kept));
+                    let _ = f
+                        .seek(SeekFrom::Start(0))
+                        .and_then(|_| Read::by_ref(f).take(self.len).read_to_end(&mut kept));
                     self.len = kept.len() as u64;
                     self.out = Some(kept);
                     self.file = None;
@@ -174,15 +199,23 @@ impl FlacWriter {
     }
 
     pub fn push(&mut self, samples: &[f32]) {
-        self.pending.extend(samples.iter().map(|s| (s.clamp(-1.0, 1.0) * 32767.0).round() as i32));
+        self.pending.extend(
+            samples
+                .iter()
+                .map(|s| (s.clamp(-1.0, 1.0) * 32767.0).round() as i32),
+        );
         while self.pending.len() >= BLOCK {
             self.encode(BLOCK);
         }
     }
 
     fn encode(&mut self, n: usize) {
-        self.fb.fill_interleaved(&self.pending[..n]).expect("mono block fits");
-        let frame = flacenc::encode_fixed_size_frame(&self.cfg, &self.fb, self.frame_no, &self.info).expect("16-bit samples encode");
+        self.fb
+            .fill_interleaved(&self.pending[..n])
+            .expect("mono block fits");
+        let frame =
+            flacenc::encode_fixed_size_frame(&self.cfg, &self.fb, self.frame_no, &self.info)
+                .expect("16-bit samples encode");
         let mut sink = std::mem::take(&mut self.frame);
         sink.clear();
         frame.write(&mut sink).expect("in-memory sink");
@@ -206,11 +239,18 @@ impl FlacWriter {
             let n = self.pending.len();
             self.encode(n);
         }
-        let min = if self.min_frame == u32::MAX { 0 } else { self.min_frame };
+        let min = if self.min_frame == u32::MAX {
+            0
+        } else {
+            self.min_frame
+        };
         let h = flac_header(min, self.max_frame, self.samples);
         if let Some(mut f) = self.file.take() {
             use std::io::{Seek, SeekFrom, Write};
-            let r = f.seek(SeekFrom::Start(0)).and_then(|_| f.write_all(&h)).and_then(|_| f.sync_all());
+            let r = f
+                .seek(SeekFrom::Start(0))
+                .and_then(|_| f.write_all(&h))
+                .and_then(|_| f.sync_all());
             if let Err(e) = r {
                 eprintln!("recording file finish failed: {e}");
             }
@@ -232,7 +272,12 @@ pub struct Encoder {
 
 impl Encoder {
     pub fn new(in_rate: u32, file: Option<std::fs::File>) -> Self {
-        Self { rs: Resampler::new(in_rate), tmp: Vec::new(), flac: FlacWriter::new(file), peak: 0.0 }
+        Self {
+            rs: Resampler::new(in_rate),
+            tmp: Vec::new(),
+            flac: FlacWriter::new(file),
+            peak: 0.0,
+        }
     }
     pub fn push(&mut self, mono: &[f32]) {
         self.peak = mono.iter().fold(self.peak, |m, s| m.max(s.abs()));
@@ -246,7 +291,12 @@ impl Encoder {
         self.flac.push(&self.tmp);
         let seconds = self.flac.seconds();
         let (bytes, len) = self.flac.finish();
-        Encoded { bytes, len, seconds, peak: self.peak }
+        Encoded {
+            bytes,
+            len,
+            seconds,
+            peak: self.peak,
+        }
     }
 }
 
@@ -287,7 +337,12 @@ type ExtAudioFileRef = *mut c_void;
 #[link(name = "AudioToolbox", kind = "framework")]
 unsafe extern "C" {
     fn ExtAudioFileOpenURL(url: *const c_void, out: *mut ExtAudioFileRef) -> i32;
-    fn ExtAudioFileGetProperty(f: ExtAudioFileRef, id: u32, size: *mut u32, data: *mut c_void) -> i32;
+    fn ExtAudioFileGetProperty(
+        f: ExtAudioFileRef,
+        id: u32,
+        size: *mut u32,
+        data: *mut c_void,
+    ) -> i32;
     fn ExtAudioFileSetProperty(f: ExtAudioFileRef, id: u32, size: u32, data: *const c_void) -> i32;
     fn ExtAudioFileRead(f: ExtAudioFileRef, frames: *mut u32, data: *mut AudioBufferList) -> i32;
     fn ExtAudioFileDispose(f: ExtAudioFileRef) -> i32;
@@ -295,7 +350,12 @@ unsafe extern "C" {
 
 #[link(name = "CoreFoundation", kind = "framework")]
 unsafe extern "C" {
-    fn CFURLCreateFromFileSystemRepresentation(alloc: *const c_void, buf: *const u8, len: isize, is_dir: u8) -> *const c_void;
+    fn CFURLCreateFromFileSystemRepresentation(
+        alloc: *const c_void,
+        buf: *const u8,
+        len: isize,
+        is_dir: u8,
+    ) -> *const c_void;
     fn CFRelease(cf: *const c_void);
 }
 
@@ -315,7 +375,12 @@ pub fn decode_file(path: &Path, mut f: impl FnMut(&[f32], u32) -> bool) -> Resul
     use std::os::unix::ffi::OsStrExt;
     let bytes = path.as_os_str().as_bytes();
     let file = unsafe {
-        let url = CFURLCreateFromFileSystemRepresentation(std::ptr::null(), bytes.as_ptr(), bytes.len() as isize, 0);
+        let url = CFURLCreateFromFileSystemRepresentation(
+            std::ptr::null(),
+            bytes.as_ptr(),
+            bytes.len() as isize,
+            0,
+        );
         if url.is_null() {
             return Err("invalid path".into());
         }
@@ -329,7 +394,14 @@ pub fn decode_file(path: &Path, mut f: impl FnMut(&[f32], u32) -> bool) -> Resul
     };
     let mut src = Asbd::default();
     let mut size = std::mem::size_of::<Asbd>() as u32;
-    let st = unsafe { ExtAudioFileGetProperty(file.0, fourcc(b"ffmt"), &mut size, (&mut src as *mut Asbd).cast()) };
+    let st = unsafe {
+        ExtAudioFileGetProperty(
+            file.0,
+            fourcc(b"ffmt"),
+            &mut size,
+            (&mut src as *mut Asbd).cast(),
+        )
+    };
     if st != 0 || src.mChannelsPerFrame == 0 || src.mSampleRate <= 0.0 {
         return Err(format!("cannot read audio format (OSStatus {st})"));
     }
@@ -345,7 +417,14 @@ pub fn decode_file(path: &Path, mut f: impl FnMut(&[f32], u32) -> bool) -> Resul
         mBitsPerChannel: 32,
         mReserved: 0,
     };
-    let st = unsafe { ExtAudioFileSetProperty(file.0, fourcc(b"cfmt"), size, (&client as *const Asbd).cast()) };
+    let st = unsafe {
+        ExtAudioFileSetProperty(
+            file.0,
+            fourcc(b"cfmt"),
+            size,
+            (&client as *const Asbd).cast(),
+        )
+    };
     if st != 0 {
         return Err(format!("cannot decode audio (OSStatus {st})"));
     }
@@ -357,7 +436,11 @@ pub fn decode_file(path: &Path, mut f: impl FnMut(&[f32], u32) -> bool) -> Resul
         let mut n = frames_per_read;
         let mut list = AudioBufferList {
             mNumberBuffers: 1,
-            mBuffers: [AudioBuffer { mNumberChannels: ch, mDataByteSize: (inter.len() * 4) as u32, mData: inter.as_mut_ptr().cast() }],
+            mBuffers: [AudioBuffer {
+                mNumberChannels: ch,
+                mDataByteSize: (inter.len() * 4) as u32,
+                mData: inter.as_mut_ptr().cast(),
+            }],
         };
         let st = unsafe { ExtAudioFileRead(file.0, &mut n, &mut list) };
         if st != 0 {
@@ -367,7 +450,11 @@ pub fn decode_file(path: &Path, mut f: impl FnMut(&[f32], u32) -> bool) -> Resul
             return Ok(());
         }
         mono.clear();
-        mono.extend(inter[..(n * ch) as usize].chunks_exact(ch as usize).map(|f| f.iter().sum::<f32>() / ch as f32));
+        mono.extend(
+            inter[..(n * ch) as usize]
+                .chunks_exact(ch as usize)
+                .map(|f| f.iter().sum::<f32>() / ch as f32),
+        );
         if !f(&mono, rate) {
             return Ok(());
         }
@@ -379,10 +466,13 @@ pub fn encode_file(path: &Path, out: Option<std::fs::File>) -> Result<Encoded, S
     let mut out = out;
     let mut enc: Option<Encoder> = None;
     decode_file(path, |mono, rate| {
-        enc.get_or_insert_with(|| Encoder::new(rate, out.take())).push(mono);
+        enc.get_or_insert_with(|| Encoder::new(rate, out.take()))
+            .push(mono);
         true
     })?;
-    Ok(enc.unwrap_or_else(|| Encoder::new(RATE, out.take())).finish())
+    Ok(enc
+        .unwrap_or_else(|| Encoder::new(RATE, out.take()))
+        .finish())
 }
 
 #[cfg(test)]
@@ -390,7 +480,9 @@ mod tests {
     use super::*;
 
     fn tone(rate: u32, hz: f32, secs: f32) -> Vec<f32> {
-        (0..(rate as f32 * secs) as usize).map(|i| 0.5 * (2.0 * std::f32::consts::PI * hz * i as f32 / rate as f32).sin()).collect()
+        (0..(rate as f32 * secs) as usize)
+            .map(|i| 0.5 * (2.0 * std::f32::consts::PI * hz * i as f32 / rate as f32).sin())
+            .collect()
     }
 
     fn amplitude_at(x: &[f32], rate: u32, hz: f32) -> f32 {
@@ -414,7 +506,11 @@ mod tests {
                 rs.push(chunk, &mut out);
             }
             rs.finish(&mut out);
-            assert!((out.len() as i64 - RATE as i64).abs() < 40, "{in_rate}: {} samples", out.len());
+            assert!(
+                (out.len() as i64 - RATE as i64).abs() < 40,
+                "{in_rate}: {} samples",
+                out.len()
+            );
             let mid = &out[2000..14000];
             let a = amplitude_at(mid, RATE, 1000.0);
             assert!((a - 0.5).abs() < 0.01, "{in_rate}: 1 kHz amplitude {a}");
@@ -431,7 +527,9 @@ mod tests {
     #[test]
     fn flac_round_trips_losslessly_through_core_audio() {
         // Odd length: several full blocks plus a partial one.
-        let samples: Vec<f32> = (0..(BLOCK * 3 + 1234)).map(|i| ((i as f32 * 0.013).sin() * 0.6 + ((i * 7919) % 97) as f32 / 970.0) - 0.05).collect();
+        let samples: Vec<f32> = (0..(BLOCK * 3 + 1234))
+            .map(|i| ((i as f32 * 0.013).sin() * 0.6 + ((i * 7919) % 97) as f32 / 970.0) - 0.05)
+            .collect();
         let dir = std::env::temp_dir().join(format!("verbatim-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("t.flac");
@@ -463,7 +561,10 @@ mod tests {
         let decoded = decode_raw(&crashed);
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(decoded.len(), BLOCK * 3);
-        assert_eq!((decoded[BLOCK * 2 + 5] * 32768.0).round(), (samples[BLOCK * 2 + 5] * 32767.0).round());
+        assert_eq!(
+            (decoded[BLOCK * 2 + 5] * 32768.0).round(),
+            (samples[BLOCK * 2 + 5] * 32767.0).round()
+        );
     }
 
     /// Test helper: decodes a 16 kHz mono file to f32 without resampling.
@@ -471,18 +572,48 @@ mod tests {
         use std::os::unix::ffi::OsStrExt;
         let b = path.as_os_str().as_bytes();
         unsafe {
-            let url = CFURLCreateFromFileSystemRepresentation(std::ptr::null(), b.as_ptr(), b.len() as isize, 0);
+            let url = CFURLCreateFromFileSystemRepresentation(
+                std::ptr::null(),
+                b.as_ptr(),
+                b.len() as isize,
+                0,
+            );
             let mut f: ExtAudioFileRef = std::ptr::null_mut();
             assert_eq!(ExtAudioFileOpenURL(url, &mut f), 0);
             CFRelease(url);
             let file = ExtFile(f);
-            let client = Asbd { mSampleRate: 16000.0, mFormatID: fourcc(b"lpcm"), mFormatFlags: 9, mBytesPerPacket: 4, mFramesPerPacket: 1, mBytesPerFrame: 4, mChannelsPerFrame: 1, mBitsPerChannel: 32, mReserved: 0 };
-            assert_eq!(ExtAudioFileSetProperty(file.0, fourcc(b"cfmt"), 40, (&client as *const Asbd).cast()), 0);
+            let client = Asbd {
+                mSampleRate: 16000.0,
+                mFormatID: fourcc(b"lpcm"),
+                mFormatFlags: 9,
+                mBytesPerPacket: 4,
+                mFramesPerPacket: 1,
+                mBytesPerFrame: 4,
+                mChannelsPerFrame: 1,
+                mBitsPerChannel: 32,
+                mReserved: 0,
+            };
+            assert_eq!(
+                ExtAudioFileSetProperty(
+                    file.0,
+                    fourcc(b"cfmt"),
+                    40,
+                    (&client as *const Asbd).cast()
+                ),
+                0
+            );
             let mut out = Vec::new();
             let mut buf = vec![0f32; 4096];
             loop {
                 let mut n = 4096u32;
-                let mut list = AudioBufferList { mNumberBuffers: 1, mBuffers: [AudioBuffer { mNumberChannels: 1, mDataByteSize: 16384, mData: buf.as_mut_ptr().cast() }] };
+                let mut list = AudioBufferList {
+                    mNumberBuffers: 1,
+                    mBuffers: [AudioBuffer {
+                        mNumberChannels: 1,
+                        mDataByteSize: 16384,
+                        mData: buf.as_mut_ptr().cast(),
+                    }],
+                };
                 assert_eq!(ExtAudioFileRead(file.0, &mut n, &mut list), 0);
                 if n == 0 {
                     break;

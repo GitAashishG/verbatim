@@ -19,7 +19,10 @@ const PREFIX: &str = "HUDPosition.";
 
 fn display_uuid(screen: &NSScreen) -> Option<String> {
     let desc = screen.deviceDescription();
-    let number = desc.objectForKey(ns_string!("NSScreenNumber"))?.downcast::<NSNumber>().ok()?;
+    let number = desc
+        .objectForKey(ns_string!("NSScreenNumber"))?
+        .downcast::<NSNumber>()
+        .ok()?;
     unsafe {
         let uuid = CGDisplayCreateUUIDFromDisplayID(number.unsignedIntValue());
         if uuid.is_null() {
@@ -34,13 +37,22 @@ fn display_uuid(screen: &NSScreen) -> Option<String> {
 
 /// Top-left offset of `frame` inside `visible`, and back.
 fn offset_of(frame: NSRect, visible: NSRect) -> (f64, f64) {
-    (frame.origin.x - visible.origin.x, visible.origin.y + visible.size.height - frame.origin.y - frame.size.height)
+    (
+        frame.origin.x - visible.origin.x,
+        visible.origin.y + visible.size.height - frame.origin.y - frame.size.height,
+    )
 }
 
 fn origin_for(offset: (f64, f64), size: NSSize, visible: NSRect) -> NSPoint {
-    let x = (visible.origin.x + offset.0).clamp(visible.origin.x, visible.origin.x + (visible.size.width - size.width).max(0.0));
+    let x = (visible.origin.x + offset.0).clamp(
+        visible.origin.x,
+        visible.origin.x + (visible.size.width - size.width).max(0.0),
+    );
     let top = visible.origin.y + visible.size.height - offset.1;
-    let y = (top - size.height).clamp(visible.origin.y, visible.origin.y + (visible.size.height - size.height).max(0.0));
+    let y = (top - size.height).clamp(
+        visible.origin.y,
+        visible.origin.y + (visible.size.height - size.height).max(0.0),
+    );
     NSPoint::new(x, y)
 }
 
@@ -50,13 +62,23 @@ impl Delegate {
         let mtm = self.mtm();
         if let Some(screen) = NSScreen::mainScreen(mtm) {
             let visible = screen.visibleFrame();
-            let saved = display_uuid(&screen).and_then(|u| NSUserDefaults::standardUserDefaults().stringForKey(&NSString::from_str(&format!("{PREFIX}{u}")))).and_then(|s| {
-                let (x, y) = s.to_string().split_once(',').map(|(a, b)| (a.parse().ok(), b.parse().ok()))?;
-                Some((x?, y?))
-            });
+            let saved = display_uuid(&screen)
+                .and_then(|u| {
+                    NSUserDefaults::standardUserDefaults()
+                        .stringForKey(&NSString::from_str(&format!("{PREFIX}{u}")))
+                })
+                .and_then(|s| {
+                    let (x, y) = s
+                        .to_string()
+                        .split_once(',')
+                        .map(|(a, b)| (a.parse().ok(), b.parse().ok()))?;
+                    Some((x?, y?))
+                });
             self.ivars().positioning_hud.set(true);
             match saved {
-                Some(offset) => panel.setFrameOrigin(origin_for(offset, panel.frame().size, visible)),
+                Some(offset) => {
+                    panel.setFrameOrigin(origin_for(offset, panel.frame().size, visible))
+                }
                 None => position_hud(panel, mtm),
             }
             self.ivars().positioning_hud.set(false);
@@ -70,24 +92,52 @@ impl Delegate {
         if self.ivars().positioning_hud.get() {
             return;
         }
-        let Some(hud) = self.ivars().hud.get() else { return };
-        let is_hud = n.object().is_some_and(|o| std::ptr::eq(Retained::as_ptr(&o).cast::<AnyObject>(), Retained::as_ptr(&hud.panel).cast()));
+        let Some(hud) = self.ivars().hud.get() else {
+            return;
+        };
+        let is_hud = n.object().is_some_and(|o| {
+            std::ptr::eq(
+                Retained::as_ptr(&o).cast::<AnyObject>(),
+                Retained::as_ptr(&hud.panel).cast(),
+            )
+        });
         if !is_hud {
             return;
         }
-        let Some(screen) = hud.panel.screen() else { return };
-        let Some(uuid) = display_uuid(&screen) else { return };
+        let Some(screen) = hud.panel.screen() else {
+            return;
+        };
+        let Some(uuid) = display_uuid(&screen) else {
+            return;
+        };
         let (x, y) = offset_of(hud.panel.frame(), screen.visibleFrame());
-        unsafe { NSUserDefaults::standardUserDefaults().setObject_forKey(Some(&NSString::from_str(&format!("{x:.0},{y:.0}"))), &NSString::from_str(&format!("{PREFIX}{uuid}"))) };
+        unsafe {
+            NSUserDefaults::standardUserDefaults().setObject_forKey(
+                Some(&NSString::from_str(&format!("{x:.0},{y:.0}"))),
+                &NSString::from_str(&format!("{PREFIX}{uuid}")),
+            )
+        };
     }
 
     pub(super) fn reset_hud_position(&self) {
         let defaults = NSUserDefaults::standardUserDefaults();
-        let keys: Vec<String> = defaults.dictionaryRepresentation().allKeys().iter().map(|k| k.to_string()).filter(|k| k.starts_with(PREFIX)).collect();
+        let keys: Vec<String> = defaults
+            .dictionaryRepresentation()
+            .allKeys()
+            .iter()
+            .map(|k| k.to_string())
+            .filter(|k| k.starts_with(PREFIX))
+            .collect();
         for k in &keys {
             defaults.removeObjectForKey(&NSString::from_str(k));
         }
-        self.set_message(&format!("The HUD will appear at the top centre again ({} saved position(s) cleared).", keys.len()), false);
+        self.set_message(
+            &format!(
+                "The HUD will appear at the top centre again ({} saved position(s) cleared).",
+                keys.len()
+            ),
+            false,
+        );
     }
 }
 

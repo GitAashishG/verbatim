@@ -1,33 +1,49 @@
-# Verbatim: build, bundle, install. `make install` is the one command from a clean checkout.
+# One source tree, two product profiles. `make install` builds Verbatim; `make install-dictate`
+# builds the internal Dictate app with the same code but its existing bundle ID, paths and labels.
+PRODUCT ?= verbatim
 PREFIX ?= $(HOME)/Applications
-APP := build/Verbatim.app
-BIN := target/release/verbatim
-ID  := com.aashishg.verbatim
-# The stable local identity from scripts/signing-identity.sh when it exists (TCC grants then survive
-# rebuilds), otherwise ad hoc.
-SIGN_NAME := Verbatim Local Signing
-SIGN := $(shell security find-certificate -c "$(SIGN_NAME)" >/dev/null 2>&1 && echo "$(SIGN_NAME)" || echo -)
-# The installed app may be in use: never replace or stop it while it is (a window on screen,
-# or activity in the last 60 s). FORCE=1 skips the check.
-GUARD = env -u VERBATIM_INSTANCE $(BIN) install-check || [ "$(FORCE)" = 1 ]
-# Quit the installed app and wait until it is gone, so the new one doesn't see a second instance.
-STOP = pkill -x verbatim 2>/dev/null; for i in $$(seq 50); do pgrep -x verbatim >/dev/null || break; sleep 0.1; done
+CARGO_BIN := target/release/verbatim
 
-.PHONY: all build app install uninstall test clean signing-identity
+ifeq ($(PRODUCT),dictate)
+NAME := Dictate
+BINARY := dictate
+ID := com.aashish.dictate
+FEATURES := --features dictate
+INSTANCE_ENV := DICTATE_INSTANCE
+SIGN_NAME := Dictate Local Signing
+else
+NAME := Verbatim
+BINARY := verbatim
+ID := com.aashishg.verbatim
+FEATURES :=
+INSTANCE_ENV := VERBATIM_INSTANCE
+SIGN_NAME := Verbatim Local Signing
+endif
+
+APP := build/$(NAME).app
+SIGN := $(shell security find-certificate -c "$(SIGN_NAME)" >/dev/null 2>&1 && echo "$(SIGN_NAME)" || echo -)
+GUARD = env -u $(INSTANCE_ENV) $(CARGO_BIN) install-check || [ "$(FORCE)" = 1 ]
+STOP = pkill -x $(BINARY) 2>/dev/null; for i in $$(seq 50); do pgrep -x $(BINARY) >/dev/null || break; sleep 0.1; done
+
+.PHONY: all build app install install-dictate uninstall test test-all clean signing-identity
 
 all: app
 
 build:
-	cargo build --release --locked
+	cargo build --release --locked $(FEATURES)
 
 test:
+	cargo test --release --locked $(FEATURES)
+
+test-all:
 	cargo test --release --locked
+	cargo test --release --locked --features dictate
 
 app: build
 	@rm -rf $(APP)
 	@mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
-	@cp $(BIN) $(APP)/Contents/MacOS/verbatim
-	@cp packaging/Info.plist $(APP)/Contents/Info.plist
+	@cp $(CARGO_BIN) $(APP)/Contents/MacOS/$(BINARY)
+	@sed -e 's/com\.aashishg\.verbatim/$(ID)/g' -e 's/Verbatim/$(NAME)/g' -e 's/verbatim/$(BINARY)/g' packaging/Info.plist > $(APP)/Contents/Info.plist
 	@cp packaging/AppIcon.icns $(APP)/Contents/Resources/AppIcon.icns
 	@codesign -f -s "$(SIGN)" --identifier $(ID) $(APP)
 	@echo "Signed with: $(if $(filter -,$(SIGN)),ad hoc (grants reset on each install; see scripts/signing-identity.sh),$(SIGN))"
@@ -37,25 +53,24 @@ install: app
 	@$(GUARD)
 	@$(STOP)
 	@mkdir -p "$(PREFIX)"
-	@rm -rf "$(PREFIX)/Verbatim.app"
-	@cp -R $(APP) "$(PREFIX)/Verbatim.app"
-# `open` hands the caller's environment to the app; start it as Finder would, so no test variables or
-# agent-session tags leak into the live app.
-	@env -i HOME="$(HOME)" USER="$(USER)" LOGNAME="$(USER)" TMPDIR="$$TMPDIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin /usr/bin/open "$(PREFIX)/Verbatim.app"
-	@echo "Installed $(PREFIX)/Verbatim.app and launched it (menu bar: keycap icon)."
+	@rm -rf "$(PREFIX)/$(NAME).app"
+	@cp -R $(APP) "$(PREFIX)/$(NAME).app"
+	@env -i HOME="$(HOME)" USER="$(USER)" LOGNAME="$(USER)" TMPDIR="$$TMPDIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin /usr/bin/open "$(PREFIX)/$(NAME).app"
+	@echo "Installed $(PREFIX)/$(NAME).app and launched it."
+
+install-dictate:
+	@$(MAKE) install PRODUCT=dictate
 
 uninstall: build
 	@$(GUARD)
 	@$(STOP)
-	@rm -rf "$(PREFIX)/Verbatim.app"
+	@rm -rf "$(PREFIX)/$(NAME).app"
 	@rm -f "$(HOME)/Library/LaunchAgents/$(ID).plist"
-	@echo "Removed the app and its login item."
-	@echo "Kept: ~/Library/Application Support/Verbatim (history: recordings and transcripts), ~/.config/verbatim (settings), ~/.config/voice/phrases.txt (shared vocabulary), ~/Library/Logs/Verbatim.log."
-	@echo "Keychain key (if the fallback ever ran): security delete-generic-password -s $(ID) -a <name under [fast] in ~/.config/verbatim/config.toml>"
+	@echo "Removed $(NAME) and its login item; history, settings and logs were kept."
 
 clean:
 	cargo clean
 	rm -rf build
 
 signing-identity:
-	@scripts/signing-identity.sh
+	@scripts/signing-identity.sh $(PRODUCT)

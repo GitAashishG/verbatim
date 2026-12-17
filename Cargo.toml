@@ -1,10 +1,14 @@
 [package]
 license = "MIT"
 name = "verbatim"
-version = "0.1.4"
+version = "0.2.0"
 edition = "2024"
 description = "Menu-bar dictation for macOS with cloud speech-to-text"
 publish = false
+
+[features]
+default = []
+dictate = []
 
 [dependencies]
 objc2 = "0.6"

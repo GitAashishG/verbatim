@@ -13,26 +13,68 @@ pub fn rect(x: f64, y: f64, w: f64, h: f64) -> NSRect {
     NSRect::new(NSPoint::new(x, y), NSSize::new(w, h))
 }
 
-pub fn label(mtm: MainThreadMarker, text: &str, frame: NSRect, size: f64, bold: bool) -> Retained<NSTextField> {
+pub fn label(
+    mtm: MainThreadMarker,
+    text: &str,
+    frame: NSRect,
+    size: f64,
+    bold: bool,
+) -> Retained<NSTextField> {
     let l = NSTextField::labelWithString(&NSString::from_str(text), mtm);
-    l.setFont(Some(&*if bold { NSFont::boldSystemFontOfSize(size) } else { NSFont::systemFontOfSize(size) }));
+    l.setFont(Some(&*if bold {
+        NSFont::boldSystemFontOfSize(size)
+    } else {
+        NSFont::systemFontOfSize(size)
+    }));
     l.setFrame(frame);
     l
 }
 
-pub fn button(mtm: MainThreadMarker, title: &str, action: Sel, frame: NSRect, target: &AnyObject) -> Retained<NSButton> {
-    let b = unsafe { NSButton::buttonWithTitle_target_action(&NSString::from_str(title), Some(target), Some(action), mtm) };
+pub fn button(
+    mtm: MainThreadMarker,
+    title: &str,
+    action: Sel,
+    frame: NSRect,
+    target: &AnyObject,
+) -> Retained<NSButton> {
+    let b = unsafe {
+        NSButton::buttonWithTitle_target_action(
+            &NSString::from_str(title),
+            Some(target),
+            Some(action),
+            mtm,
+        )
+    };
     b.setFrame(frame);
     b
 }
 
-pub fn checkbox(mtm: MainThreadMarker, title: &str, action: Sel, frame: NSRect, target: &AnyObject) -> Retained<NSButton> {
-    let b = unsafe { NSButton::checkboxWithTitle_target_action(&NSString::from_str(title), Some(target), Some(action), mtm) };
+pub fn checkbox(
+    mtm: MainThreadMarker,
+    title: &str,
+    action: Sel,
+    frame: NSRect,
+    target: &AnyObject,
+) -> Retained<NSButton> {
+    let b = unsafe {
+        NSButton::checkboxWithTitle_target_action(
+            &NSString::from_str(title),
+            Some(target),
+            Some(action),
+            mtm,
+        )
+    };
     b.setFrame(frame);
     b
 }
 
-pub fn popup(mtm: MainThreadMarker, items: &[&str], action: Sel, frame: NSRect, target: &AnyObject) -> Retained<NSPopUpButton> {
+pub fn popup(
+    mtm: MainThreadMarker,
+    items: &[&str],
+    action: Sel,
+    frame: NSRect,
+    target: &AnyObject,
+) -> Retained<NSPopUpButton> {
     let p = NSPopUpButton::initWithFrame_pullsDown(NSPopUpButton::alloc(mtm), frame, false);
     for i in items {
         p.addItemWithTitle(&NSString::from_str(i));
@@ -44,18 +86,46 @@ pub fn popup(mtm: MainThreadMarker, items: &[&str], action: Sel, frame: NSRect, 
     p
 }
 
-pub fn menu_item(mtm: MainThreadMarker, title: &str, action: Sel, key: &str, target: &AnyObject) -> Retained<NSMenuItem> {
-    let it = unsafe { NSMenuItem::initWithTitle_action_keyEquivalent(NSMenuItem::alloc(mtm), &NSString::from_str(title), Some(action), &NSString::from_str(key)) };
+pub fn menu_item(
+    mtm: MainThreadMarker,
+    title: &str,
+    action: Sel,
+    key: &str,
+    target: &AnyObject,
+) -> Retained<NSMenuItem> {
+    let it = unsafe {
+        NSMenuItem::initWithTitle_action_keyEquivalent(
+            NSMenuItem::alloc(mtm),
+            &NSString::from_str(title),
+            Some(action),
+            &NSString::from_str(key),
+        )
+    };
     unsafe { it.setTarget(Some(target)) };
     it
 }
 
-pub fn window(mtm: MainThreadMarker, title: &str, w: f64, h: f64, resizable: bool) -> Retained<NSWindow> {
-    let mut style = NSWindowStyleMask::Titled | NSWindowStyleMask::Closable | NSWindowStyleMask::Miniaturizable;
+pub fn window(
+    mtm: MainThreadMarker,
+    title: &str,
+    w: f64,
+    h: f64,
+    resizable: bool,
+) -> Retained<NSWindow> {
+    let mut style =
+        NSWindowStyleMask::Titled | NSWindowStyleMask::Closable | NSWindowStyleMask::Miniaturizable;
     if resizable {
         style |= NSWindowStyleMask::Resizable;
     }
-    let window = unsafe { NSWindow::initWithContentRect_styleMask_backing_defer(NSWindow::alloc(mtm), rect(0.0, 0.0, w, h), style, NSBackingStoreType::Buffered, false) };
+    let window = unsafe {
+        NSWindow::initWithContentRect_styleMask_backing_defer(
+            NSWindow::alloc(mtm),
+            rect(0.0, 0.0, w, h),
+            style,
+            NSBackingStoreType::Buffered,
+            false,
+        )
+    };
     unsafe { window.setReleasedWhenClosed(false) };
     window.setTitle(&NSString::from_str(title));
     window.setMinSize(NSSize::new(w.min(360.0), h.min(220.0)));
@@ -67,7 +137,10 @@ pub fn window(mtm: MainThreadMarker, title: &str, w: f64, h: f64, resizable: boo
 /// `NSTextView.scrollableTextView` (TextKit 2) made the first result window allocate ~225 MB of GPU memory
 /// ("owned physical footprint, graphics") for about a second, in 2 of 3 launches on macOS 27. TextKit 1 renders
 /// the same text without it.
-pub fn text_view(mtm: MainThreadMarker, frame: NSRect) -> (Retained<NSScrollView>, Retained<NSTextView>) {
+pub fn text_view(
+    mtm: MainThreadMarker,
+    frame: NSRect,
+) -> (Retained<NSScrollView>, Retained<NSTextView>) {
     let scroll = NSScrollView::initWithFrame(NSScrollView::alloc(mtm), frame);
     scroll.setHasVerticalScroller(true);
     scroll.setAutohidesScrollers(true);
@@ -91,14 +164,18 @@ pub fn position_hud(panel: &NSPanel, mtm: MainThreadMarker) {
     if let Some(screen) = NSScreen::mainScreen(mtm) {
         let v = screen.visibleFrame();
         let f = panel.frame();
-        panel.setFrameOrigin(NSPoint::new(v.origin.x + (v.size.width - f.size.width) / 2.0, v.origin.y + v.size.height - f.size.height - 12.0));
+        panel.setFrameOrigin(NSPoint::new(
+            v.origin.x + (v.size.width - f.size.width) / 2.0,
+            v.origin.y + v.size.height - f.size.height - 12.0,
+        ));
     }
 }
 
 /// An SVG as a template image (macOS draws it in the menu bar's colour, light or dark).
 pub fn template_image(svg: &str, size: f64) -> Retained<NSImage> {
     let data = NSData::with_bytes(svg.as_bytes());
-    let img = NSImage::initWithData(NSImage::alloc(), &data).unwrap_or_else(|| NSImage::initWithSize(NSImage::alloc(), NSSize::new(size, size)));
+    let img = NSImage::initWithData(NSImage::alloc(), &data)
+        .unwrap_or_else(|| NSImage::initWithSize(NSImage::alloc(), NSSize::new(size, size)));
     img.setSize(NSSize::new(size, size));
     img.setTemplate(true);
     img
@@ -119,7 +196,13 @@ pub fn with_dot(glyph: &NSImage, color: &NSColor) -> Retained<NSImage> {
         // A clear ring keeps the dot legible where it overlaps the glyph.
         if let Some(ctx) = NSGraphicsContext::currentContext() {
             ctx.setCompositingOperation(NSCompositingOperation::Clear);
-            NSBezierPath::bezierPathWithOvalInRect(rect(dot.origin.x - 1.5, -1.5, d + 3.0, d + 3.0)).fill();
+            NSBezierPath::bezierPathWithOvalInRect(rect(
+                dot.origin.x - 1.5,
+                -1.5,
+                d + 3.0,
+                d + 3.0,
+            ))
+            .fill();
             ctx.setCompositingOperation(NSCompositingOperation::SourceOver);
         }
         color.set();
@@ -140,7 +223,10 @@ pub fn set_clipboard(text: &str) {
 }
 
 pub fn open_text(path: &Path) {
-    let _ = std::process::Command::new("/usr/bin/open").arg("-t").arg(path).spawn();
+    let _ = std::process::Command::new("/usr/bin/open")
+        .arg("-t")
+        .arg(path)
+        .spawn();
 }
 
 pub fn open_url(url: &str) {
@@ -148,7 +234,10 @@ pub fn open_url(url: &str) {
 }
 
 pub fn reveal(path: &Path) {
-    let _ = std::process::Command::new("/usr/bin/open").arg("-R").arg(path).spawn();
+    let _ = std::process::Command::new("/usr/bin/open")
+        .arg("-R")
+        .arg(path)
+        .spawn();
 }
 
 pub fn stamp() -> String {
@@ -174,7 +263,15 @@ pub fn set_login_item(on: bool) -> Result<(), String> {
     }
     let path = config::launch_agent_path();
     if !on {
-        return std::fs::remove_file(&path).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) }).map_err(|e| e.to_string());
+        return std::fs::remove_file(&path)
+            .or_else(|e| {
+                if e.kind() == std::io::ErrorKind::NotFound {
+                    Ok(())
+                } else {
+                    Err(e)
+                }
+            })
+            .map_err(|e| e.to_string());
     }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let plist = format!(
@@ -247,7 +344,12 @@ pub fn activate_app(mtm: MainThreadMarker) {
 /// is being measured) but fully transparent and click-through. Only set `VERBATIM_VISIBLE_UI=1` when nobody
 /// is using this Mac: a visible test instance takes focus, Esc presses and the clipboard. The installed app is never hidden.
 pub fn hidden_ui() -> bool {
-    hidden_for(&crate::config::instance(), std::env::var("VERBATIM_VISIBLE_UI").ok().as_deref())
+    hidden_for(
+        &crate::config::instance(),
+        std::env::var(crate::product::VISIBLE_UI_ENV)
+            .ok()
+            .as_deref(),
+    )
 }
 
 fn hidden_for(instance: &str, visible: Option<&str>) -> bool {
@@ -268,11 +370,20 @@ pub fn stage(window: &NSWindow) {
 mod tests {
     #[test]
     fn test_instances_are_hidden_unless_explicitly_visible() {
-        assert!(!super::hidden_for("", None), "the installed app shows its UI");
+        assert!(
+            !super::hidden_for("", None),
+            "the installed app shows its UI"
+        );
         assert!(!super::hidden_for("", Some("0")));
-        assert!(super::hidden_for("-dev", None), "a test instance is hidden by default");
+        assert!(
+            super::hidden_for("-dev", None),
+            "a test instance is hidden by default"
+        );
         assert!(super::hidden_for("-dev", Some("0")));
-        assert!(super::hidden_for("-dev", Some("yes")), "only the exact opt-in shows it");
+        assert!(
+            super::hidden_for("-dev", Some("yes")),
+            "only the exact opt-in shows it"
+        );
         assert!(!super::hidden_for("-dev", Some("1")));
     }
 }

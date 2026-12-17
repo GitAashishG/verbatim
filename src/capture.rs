@@ -16,7 +16,10 @@ use std::thread::JoinHandle;
 
 enum Input {
     Mic(cpal::Stream),
-    Simulated { stop: Arc<AtomicBool>, feeder: JoinHandle<()> },
+    Simulated {
+        stop: Arc<AtomicBool>,
+        feeder: JoinHandle<()>,
+    },
 }
 
 pub struct Recorder {
@@ -33,7 +36,11 @@ pub fn read_level(level: &Level) -> f32 {
     f32::from_bits(level.load(Ordering::Relaxed))
 }
 
-fn spawn_encoder(rate: u32, file: Option<std::fs::File>, rx: mpsc::Receiver<Option<Vec<f32>>>) -> Result<JoinHandle<Encoded>, String> {
+fn spawn_encoder(
+    rate: u32,
+    file: Option<std::fs::File>,
+    rx: mpsc::Receiver<Option<Vec<f32>>>,
+) -> Result<JoinHandle<Encoded>, String> {
     std::thread::Builder::new()
         .name("encode".into())
         .spawn(move || {
@@ -52,13 +59,15 @@ impl Recorder {
     pub fn start(level: Level, file: Option<std::fs::File>) -> Result<Self, String> {
         level.store((-1f32).to_bits(), Ordering::Relaxed);
         if !crate::config::instance().is_empty() {
-            if let Ok(path) = std::env::var("VERBATIM_SIMULATE_MIC") {
+            if let Ok(path) = std::env::var(crate::product::SIMULATE_MIC_ENV) {
                 return Self::simulate(level, file, path.into());
             }
         }
         let host = cpal::default_host();
         let device = host.default_input_device().ok_or("No microphone found.")?;
-        let supported = device.default_input_config().map_err(|e| format!("Microphone unavailable: {e}"))?;
+        let supported = device
+            .default_input_config()
+            .map_err(|e| format!("Microphone unavailable: {e}"))?;
         let cfg = supported.config();
         let channels = cfg.channels as usize;
         let (tx, rx) = mpsc::channel::<Option<Vec<f32>>>();
@@ -67,25 +76,63 @@ impl Recorder {
         let stream = match supported.sample_format() {
             cpal::SampleFormat::F32 => {
                 let (tx, level) = (tx.clone(), level.clone());
-                device.build_input_stream::<f32, _, _>(cfg, move |d, _| deliver(d.iter().copied(), channels, &tx, &level), err, None)
+                device.build_input_stream::<f32, _, _>(
+                    cfg,
+                    move |d, _| deliver(d.iter().copied(), channels, &tx, &level),
+                    err,
+                    None,
+                )
             }
             cpal::SampleFormat::I16 => {
                 let (tx, level) = (tx.clone(), level.clone());
-                device.build_input_stream::<i16, _, _>(cfg, move |d, _| deliver(d.iter().map(|s| *s as f32 / 32768.0), channels, &tx, &level), err, None)
+                device.build_input_stream::<i16, _, _>(
+                    cfg,
+                    move |d, _| {
+                        deliver(d.iter().map(|s| *s as f32 / 32768.0), channels, &tx, &level)
+                    },
+                    err,
+                    None,
+                )
             }
             cpal::SampleFormat::I32 => {
                 let (tx, level) = (tx.clone(), level.clone());
-                device.build_input_stream::<i32, _, _>(cfg, move |d, _| deliver(d.iter().map(|s| *s as f32 / 2_147_483_648.0), channels, &tx, &level), err, None)
+                device.build_input_stream::<i32, _, _>(
+                    cfg,
+                    move |d, _| {
+                        deliver(
+                            d.iter().map(|s| *s as f32 / 2_147_483_648.0),
+                            channels,
+                            &tx,
+                            &level,
+                        )
+                    },
+                    err,
+                    None,
+                )
             }
             f => return Err(format!("Unsupported microphone sample format {f:?}.")),
         }
         .map_err(|e| format!("Cannot open the microphone: {e}"))?;
-        stream.play().map_err(|e| format!("Cannot start the microphone: {e}"))?;
-        Ok(Self { input: Input::Mic(stream), tx, worker })
+        stream
+            .play()
+            .map_err(|e| format!("Cannot start the microphone: {e}"))?;
+        Ok(Self {
+            input: Input::Mic(stream),
+            tx,
+            worker,
+        })
     }
 
-    fn simulate(level: Level, file: Option<std::fs::File>, path: std::path::PathBuf) -> Result<Self, String> {
-        let speed: f64 = std::env::var("VERBATIM_SIMULATE_SPEED").ok().and_then(|s| s.parse().ok()).filter(|s: &f64| *s > 0.0).unwrap_or(1.0);
+    fn simulate(
+        level: Level,
+        file: Option<std::fs::File>,
+        path: std::path::PathBuf,
+    ) -> Result<Self, String> {
+        let speed: f64 = std::env::var(crate::product::SIMULATE_SPEED_ENV)
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .filter(|s: &f64| *s > 0.0)
+            .unwrap_or(1.0);
         let mut rate = 0;
         crate::audio::decode_file(&path, |_, r| {
             rate = r;
@@ -113,7 +160,11 @@ impl Recorder {
                 }
             }
         });
-        Ok(Self { input: Input::Simulated { stop, feeder }, tx, worker })
+        Ok(Self {
+            input: Input::Simulated { stop, feeder },
+            tx,
+            worker,
+        })
     }
 
     /// Closes the microphone (call on the thread that started it); join the handle for the encoded take.
@@ -130,7 +181,12 @@ impl Recorder {
     }
 }
 
-fn deliver(samples: impl Iterator<Item = f32>, channels: usize, tx: &mpsc::Sender<Option<Vec<f32>>>, level: &AtomicU32) {
+fn deliver(
+    samples: impl Iterator<Item = f32>,
+    channels: usize,
+    tx: &mpsc::Sender<Option<Vec<f32>>>,
+    level: &AtomicU32,
+) {
     let mut mono = Vec::with_capacity(1024);
     let mut acc = 0.0;
     let mut peak = 0f32;

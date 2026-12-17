@@ -1,0 +1,28 @@
+# Copy this only as a reference. The apps read their real config from:
+#   ~/.config/verbatim/config.toml
+#   ~/.config/dictate/config.toml
+# Keep real endpoints and deployment names in those local files, not in this repo.
+
+shortcut = "ctrl+alt+shift+cmd+KeyD"
+polish_shortcut = "tap:RightCommand"
+auto_paste = false
+icon = "keycap"
+history_days = 0
+style = "verbatim"
+locale = ""
+use_phrases = true
+max_minutes = 115
+
+[mai]
+name = ""
+resource_group = ""
+endpoint = "https://<speech-resource>.cognitiveservices.azure.com"
+
+[fast]
+name = "<speech-resource-name>"
+resource_group = "<resource-group>"
+endpoint = "https://<region>.api.cognitive.microsoft.com"
+
+[polish]
+endpoint = "https://<ai-resource>.cognitiveservices.azure.com/openai/responses"
+deployment = "<deployment-name>"

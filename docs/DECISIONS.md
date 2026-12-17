@@ -28,15 +28,29 @@ Dependencies are kept to things macOS can't provide: `cpal` (Core Audio input), 
 
 ## Speech service, auth and limits
 
-- **Two engines, one API:** MAI-Transcribe-2 through Fast Transcription `enhancedMode` on the `[mai]` resource, falling back to the standard Fast Transcription model on the `[fast]` resource. Both can be the same resource.
+- **Two engines, one API:** MAI-Transcribe-2.5 through Fast Transcription `enhancedMode` on the `[mai]` resource, falling back to the standard Fast Transcription model on the `[fast]` resource. Both can be the same resource.
 - **Entra for the primary.** A Speech resource with a custom subdomain accepts a bearer token from `az account get-access-token --scope https://cognitiveservices.azure.com/.default` (verified with a live request). Speech documents the Cognitive Services Speech User or Speech Contributor role for this. No key is stored for the primary.
 - **A key for the fallback.** A regional endpoint (`https://<region>.api.cognitive.microsoft.com`) rejected the same token with HTTP 400, since Entra tokens need a custom subdomain. The fallback therefore always uses a resource key: fetched once with `az` into the login Keychain, read without user interaction, and re-fetched when a rebuilt binary can't read it.
 - **No chunking.** The REST reference allows audio under 2 hours and 250 MB. 16 kHz mono FLAC is about 1.1 MB per minute, so recordings stop themselves at 115 minutes and always fit one request. A 30.4-minute file took 15 s (0.06% WER).
 - **FLAC is encoded in-process, while recording.** Stopping costs one 4,096-sample block, not the whole take, and the same bytes stream to the history file.
 
+## One source tree, two product profiles (2026-12-17)
+
+Verbatim began as a public export of the internal Dictate app. The copies later drifted: Dictate moved to MAI-Transcribe-2.5 and had private Azure defaults, while Verbatim kept generic configuration and its own bundle identity.
+
+The public repository is now canonical. `make install` selects the `verbatim` profile; `make install-dictate` compiles the same Rust source with the `dictate` Cargo feature. The profile changes the bundle ID, executable, app name, config/data paths, environment variables and signing identity. Speech, polish, shortcuts, UI and History remain one implementation.
+
+## AI polish (2026-12-17)
+
+A second shortcut can stop a recording with an optional Azure OpenAI pass. The stopping shortcut decides; starting with either shortcut does not lock the mode. Polish uses the v1 chat-completions route with a compact system prompt. It receives only the completed speech transcript. The shared vocabulary is used by MAI transcription and is not sent to the polish model. A comparison found that adding locally selected vocabulary increased warmed latency without improving the measured output, so that step was removed. The pass removes fillers and false starts, fixes grammar and punctuation, and returns text only.
+
+For reasoning-capable deployments, omit default reasoning. The request sets `reasoning_effort: "none"`, `verbosity: "low"`, and a transcript-sized `max_completion_tokens` cap (minimum 128, maximum 4,096). The app warms both the token and Azure OpenAI connection at launch and at recording start. The latency profile is the acceptance gate: sustained polish request time must stay below 1.5 seconds for a normal short transcript. If the deployment's warmed path exceeds that, disable the feature rather than ship a slow fallback.
+
+Polished takes always ask the speech service for `verbatim` style output. Each History version stores raw text, polish input, polished text, models, timings and errors. A failed pass returns the raw transcript. Polishing an old item adds a History version and records the prior final text as that version's input. Tokens come from the signed-in Azure CLI and are kept in memory only.
+
 ## Vocabulary
 
-Phrase lists are honoured by both engines (MAI-Transcribe-2 documents `phraseList.phrases` as keyword biasing). Custom prompting is supported by none. Probed limits on MAI-Transcribe-2: at most 1,000 phrases and 50 characters per phrase, otherwise HTTP 400. Lists around 20,000+ characters of unrelated terms produced empty transcripts. Verbatim sends at most 1,000 phrases and 3,200 characters (the documented multilingual cap) and skips phrases over 50 characters.
+Phrase lists are honoured by both engines (MAI-Transcribe-2.5 documents `phraseList.phrases` as keyword biasing). Custom prompting is unsupported for either speech model. Probed limits on MAI-Transcribe-2: at most 1,000 phrases and 50 characters per phrase, otherwise HTTP 400. Lists around 20,000+ characters of unrelated terms produced empty transcripts. Verbatim sends at most 1,000 phrases and 3,200 characters (the documented multilingual cap) and skips phrases over 50 characters.
 
 ## History by default
 
